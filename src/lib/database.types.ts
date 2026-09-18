@@ -1,4 +1,15 @@
 export type Role = "organizer" | "volunteer";
+export type CategoryColor =
+  | "blue"
+  | "green"
+  | "amber"
+  | "red"
+  | "purple"
+  | "pink"
+  | "teal"
+  | "orange"
+  | "indigo"
+  | "slate";
 
 export interface Database {
   public: {
@@ -106,6 +117,7 @@ export interface Database {
           start_time: string;
           end_time: string;
           assigned_to: string | null;
+          category_id: string | null;
           created_by: string | null;
           deleted_at: string | null;
           created_at: string;
@@ -120,6 +132,7 @@ export interface Database {
           start_time: string;
           end_time: string;
           assigned_to?: string | null;
+          category_id?: string | null;
           created_by?: string | null;
           deleted_at?: string | null;
           created_at?: string;
@@ -134,6 +147,7 @@ export interface Database {
           start_time: string;
           end_time: string;
           assigned_to: string | null;
+          category_id: string | null;
           created_by: string | null;
           deleted_at: string | null;
           created_at: string;
@@ -152,6 +166,90 @@ export interface Database {
             columns: ["assigned_to"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "task_categories";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      task_categories: {
+        Row: {
+          id: string;
+          event_id: string;
+          name: string;
+          color: CategoryColor;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          name: string;
+          color?: CategoryColor;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          event_id: string;
+          name: string;
+          color: CategoryColor;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: "task_categories_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      task_templates: {
+        Row: {
+          id: string;
+          event_id: string;
+          title: string;
+          description: string | null;
+          location: string | null;
+          category_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          title: string;
+          description?: string | null;
+          location?: string | null;
+          category_id?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          event_id: string;
+          title: string;
+          description: string | null;
+          location: string | null;
+          category_id: string | null;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: "task_templates_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_templates_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "task_categories";
             referencedColumns: ["id"];
           }
         ];
@@ -181,3 +279,5 @@ export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type EventRow = Database["public"]["Tables"]["events"]["Row"];
 export type EventMembership = Database["public"]["Tables"]["event_memberships"]["Row"];
 export type Task = Database["public"]["Tables"]["tasks"]["Row"];
+export type TaskCategory = Database["public"]["Tables"]["task_categories"]["Row"];
+export type TaskTemplate = Database["public"]["Tables"]["task_templates"]["Row"];

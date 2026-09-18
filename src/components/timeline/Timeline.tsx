@@ -6,7 +6,8 @@ import { eachDayOfInterval, format, parseISO } from "date-fns";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { formatTime } from "@/lib/time";
-import type { Task } from "@/lib/database.types";
+import { categoryColorClasses } from "@/lib/colors";
+import type { Task, TaskCategory } from "@/lib/database.types";
 
 interface Member {
   id: string;
@@ -32,6 +33,7 @@ export default function Timeline({
   eventEndDate,
   members,
   initialTasks,
+  categories,
   isOrganizer,
 }: {
   eventId: string;
@@ -39,9 +41,15 @@ export default function Timeline({
   eventEndDate: string;
   members: Member[];
   initialTasks: Task[];
+  categories: TaskCategory[];
   isOrganizer: boolean;
 }) {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const categoryById = useMemo(() => {
+    const map = new Map<string, TaskCategory>();
+    for (const c of categories) map.set(c.id, c);
+    return map;
+  }, [categories]);
 
   const days = useMemo(
     () => eachDayOfInterval({ start: parseISO(eventStartDate), end: parseISO(eventEndDate) }),
@@ -184,6 +192,20 @@ export default function Timeline({
         </div>
       </div>
 
+      {categories.length > 0 && (
+        <div className="border-b border-neutral-200 px-4 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-600">
+          {categories.map((c) => {
+            const classes = categoryColorClasses(c.color);
+            return (
+              <span key={c.id} className="flex items-center gap-1.5">
+                <span className={`h-2.5 w-2.5 rounded-full ${classes.dot}`} />
+                {c.name}
+              </span>
+            );
+          })}
+        </div>
+      )}
+
       <div className="flex-1 overflow-auto">
         <div className="flex min-w-max">
           <div className="sticky left-0 z-10 bg-white border-r border-neutral-200 w-14 shrink-0">
@@ -226,13 +248,16 @@ export default function Timeline({
                       const endMin = minutesSinceMidnight(task.end_time);
                       const top = (startMin - rangeStartMin) * PX_PER_MIN;
                       const height = Math.max((endMin - startMin) * PX_PER_MIN, 22);
+                      const classes = categoryColorClasses(
+                        task.category_id ? categoryById.get(task.category_id)?.color : undefined
+                      );
                       const block = (
                         <div
-                          className="absolute left-0.5 right-0.5 rounded-md bg-blue-100 border border-blue-300 text-blue-900 text-[11px] px-1.5 py-1 overflow-hidden hover:bg-blue-200 transition-colors"
+                          className={`absolute left-0.5 right-0.5 rounded-md ${classes.bg} border ${classes.border} ${classes.text} text-[11px] px-1.5 py-1 overflow-hidden hover:brightness-95 transition-[filter]`}
                           style={{ top, height }}
                         >
                           <p className="font-medium truncate">{task.title}</p>
-                          <p className="truncate text-blue-700">
+                          <p className="truncate opacity-80">
                             {formatTime(task.start_time)}–{formatTime(task.end_time)}
                             {task.location ? ` · ${task.location}` : ""}
                           </p>

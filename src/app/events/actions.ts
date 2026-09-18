@@ -6,6 +6,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateAccessCode } from "@/lib/access-code";
 import { requireProfile } from "@/lib/current-user";
+import type { Database } from "@/lib/database.types";
+
+type TaskInsert = Database["public"]["Tables"]["tasks"]["Insert"];
 
 async function requireOrganizer(eventId: string) {
   const supabase = await createClient();
@@ -85,23 +88,31 @@ export async function createTask(eventId: string, formData: FormData) {
   const location = String(formData.get("location") ?? "").trim() || null;
   const start_time = String(formData.get("start_time") ?? "");
   const end_time = String(formData.get("end_time") ?? "");
-  const assignedToRaw = String(formData.get("assigned_to") ?? "");
-  const assigned_to = assignedToRaw || null;
+  const category_id = String(formData.get("category_id") ?? "") || null;
+  const assignees = formData.getAll("assigned_to").map(String).filter(Boolean);
 
   if (!title || !start_time || !end_time) {
     throw new Error("Title, start time, and end time are required");
   }
 
-  const { error } = await supabase.from("tasks").insert({
+  const base = {
     event_id: eventId,
     title,
     description,
     location,
     start_time: new Date(start_time).toISOString(),
     end_time: new Date(end_time).toISOString(),
-    assigned_to,
+    category_id,
     created_by: profile.id,
-  });
+  };
+
+  // One row per selected assignee, so each person's instance can later be edited,
+  // reassigned, or deleted independently of the others.
+  const rows: TaskInsert[] = assignees.length > 0
+    ? assignees.map((assigned_to): TaskInsert => ({ ...base, assigned_to }))
+    : [{ ...base, assigned_to: null }];
+
+  const { error } = await supabase.from("tasks").insert(rows);
 
   if (error) throw new Error(error.message);
 
@@ -118,6 +129,7 @@ export async function updateTask(taskId: string, eventId: string, formData: Form
   const location = String(formData.get("location") ?? "").trim() || null;
   const start_time = String(formData.get("start_time") ?? "");
   const end_time = String(formData.get("end_time") ?? "");
+  const category_id = String(formData.get("category_id") ?? "") || null;
   const assignedToRaw = String(formData.get("assigned_to") ?? "");
   const assigned_to = assignedToRaw || null;
 
@@ -134,6 +146,7 @@ export async function updateTask(taskId: string, eventId: string, formData: Form
       start_time: new Date(start_time).toISOString(),
       end_time: new Date(end_time).toISOString(),
       assigned_to,
+      category_id,
     })
     .eq("id", taskId)
     .eq("event_id", eventId);
@@ -143,6 +156,71 @@ export async function updateTask(taskId: string, eventId: string, formData: Form
   revalidatePath(`/events/${eventId}/calendar`);
   revalidatePath(`/events/${eventId}/manage`);
   redirect(`/events/${eventId}/manage`);
+}
+
+export async function createCategory(eventId: string, formData: FormData) {
+  const { supabase } = await requireOrganizer(eventId);
+
+  const name = String(formData.get("name") ?? "").trim();
+  const color = String(formData.get("color") ?? "blue");
+
+  if (!name) throw new Error("Category name is required");
+
+  const { error } = await supabase
+    .from("task_categories")
+    .insert({ event_id: eventId, name, color: color as never });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/events/${eventId}/manage/categories`);
+}
+
+export async function deleteCategory(eventId: string, categoryId: string) {
+  const { supabase } = await requireOrganizer(eventId);
+
+  const { error } = await supabase
+    .from("task_categories")
+    .delete()
+    .eq("id", categoryId)
+    .eq("event_id", eventId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/events/${eventId}/manage/categories`);
+  revalidatePath(`/events/${eventId}/calendar`);
+}
+
+export async function createTemplate(eventId: string, formData: FormData) {
+  const { supabase } = await requireOrganizer(eventId);
+
+  const title = String(formData.get("title") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim() || null;
+  const location = String(formData.get("location") ?? "").trim() || null;
+  const category_id = String(formData.get("category_id") ?? "") || null;
+
+  if (!title) throw new Error("Template title is required");
+
+  const { error } = await supabase
+    .from("task_templates")
+    .insert({ event_id: eventId, title, description, location, category_id });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/events/${eventId}/manage/templates`);
+}
+
+export async function deleteTemplate(eventId: string, templateId: string) {
+  const { supabase } = await requireOrganizer(eventId);
+
+  const { error } = await supabase
+    .from("task_templates")
+    .delete()
+    .eq("id", templateId)
+    .eq("event_id", eventId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/events/${eventId}/manage/templates`);
 }
 
 export async function softDeleteTask(taskId: string, eventId: string) {

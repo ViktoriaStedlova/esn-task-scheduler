@@ -11,19 +11,21 @@ export default async function CalendarPage({
   const profile = await requireProfile();
   const supabase = await createClient();
 
-  const [{ data: event }, { data: memberships }, { data: tasks }] = await Promise.all([
-    supabase.from("events").select("*").eq("id", eventId).single(),
-    supabase
-      .from("event_memberships")
-      .select("role, profiles(id, full_name, email)")
-      .eq("event_id", eventId),
-    supabase
-      .from("tasks")
-      .select("*")
-      .eq("event_id", eventId)
-      .is("deleted_at", null)
-      .order("start_time", { ascending: true }),
-  ]);
+  const [{ data: event }, { data: memberships }, { data: tasks }, { data: categories }] =
+    await Promise.all([
+      supabase.from("events").select("*").eq("id", eventId).single(),
+      supabase
+        .from("event_memberships")
+        .select("role, profiles(id, full_name, email)")
+        .eq("event_id", eventId),
+      supabase
+        .from("tasks")
+        .select("*")
+        .eq("event_id", eventId)
+        .is("deleted_at", null)
+        .order("start_time", { ascending: true }),
+      supabase.from("task_categories").select("*").eq("event_id", eventId).order("name"),
+    ]);
 
   const isOrganizer =
     memberships?.some((m) => m.profiles?.id === profile.id && m.role === "organizer") ?? false;
@@ -45,6 +47,7 @@ export default async function CalendarPage({
       eventEndDate={event.end_date}
       members={members}
       initialTasks={tasks ?? []}
+      categories={categories ?? []}
       isOrganizer={isOrganizer}
     />
   );

@@ -37,6 +37,31 @@ create table public.event_memberships (
   unique (event_id, profile_id)
 );
 
+-- A fixed palette (rather than free-form hex) keeps every category readable
+-- against the light task-block backgrounds used in the timeline in both themes.
+create table public.task_categories (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events (id) on delete cascade,
+  name text not null,
+  color text not null default 'blue' check (
+    color in ('blue', 'green', 'amber', 'red', 'purple', 'pink', 'teal', 'orange', 'indigo', 'slate')
+  ),
+  created_at timestamptz not null default now(),
+  unique (event_id, name)
+);
+
+-- A reusable blueprint for a task (title/description/location/category) that
+-- recurs across the event — organizers pick one and just add a time + assignee(s).
+create table public.task_templates (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events (id) on delete cascade,
+  title text not null,
+  description text,
+  location text,
+  category_id uuid references public.task_categories (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
 create table public.tasks (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.events (id) on delete cascade,
@@ -46,6 +71,7 @@ create table public.tasks (
   start_time timestamptz not null,
   end_time timestamptz not null,
   assigned_to uuid references public.profiles (id) on delete set null,
+  category_id uuid references public.task_categories (id) on delete set null,
   created_by uuid references public.profiles (id) on delete set null,
   deleted_at timestamptz,
   created_at timestamptz not null default now(),
@@ -56,6 +82,9 @@ create table public.tasks (
 create index tasks_event_id_idx on public.tasks (event_id);
 create index tasks_assigned_to_idx on public.tasks (assigned_to);
 create index tasks_event_time_idx on public.tasks (event_id, start_time);
+create index tasks_category_id_idx on public.tasks (category_id);
+create index task_categories_event_id_idx on public.task_categories (event_id);
+create index task_templates_event_id_idx on public.task_templates (event_id);
 create index event_memberships_event_id_idx on public.event_memberships (event_id);
 create index event_memberships_profile_id_idx on public.event_memberships (profile_id);
 
@@ -173,6 +202,8 @@ alter table public.profiles enable row level security;
 alter table public.events enable row level security;
 alter table public.event_memberships enable row level security;
 alter table public.tasks enable row level security;
+alter table public.task_categories enable row level security;
+alter table public.task_templates enable row level security;
 
 -- profiles: visible to yourself and anyone who shares an event with you
 -- (needed to render names in the timeline, member lists, assignment pickers).
@@ -250,9 +281,30 @@ create policy "tasks_update_organizers"
   using (public.is_event_organizer(event_id))
   with check (public.is_event_organizer(event_id));
 
+-- task_categories / task_templates: members read (needed to render category colors
+-- on the shared calendar, which volunteers can also see); only organizers write.
+create policy "task_categories_select_members"
+  on public.task_categories for select
+  using (public.is_event_member(event_id));
+
+create policy "task_categories_manage_organizers"
+  on public.task_categories for all
+  using (public.is_event_organizer(event_id))
+  with check (public.is_event_organizer(event_id));
+
+create policy "task_templates_select_members"
+  on public.task_templates for select
+  using (public.is_event_member(event_id));
+
+create policy "task_templates_manage_organizers"
+  on public.task_templates for all
+  using (public.is_event_organizer(event_id))
+  with check (public.is_event_organizer(event_id));
+
 -- ============================================================================
 -- Realtime
 -- ============================================================================
 
 alter publication supabase_realtime add table public.tasks;
 alter publication supabase_realtime add table public.event_memberships;
+alter publication supabase_realtime add table public.task_categories;

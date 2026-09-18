@@ -5,6 +5,7 @@ import { formatTaskRange } from "@/lib/time";
 import { tasksOverlap } from "@/lib/time";
 import type { Task } from "@/lib/database.types";
 import DeleteTaskButton from "@/components/DeleteTaskButton";
+import { CategoryDot } from "@/components/TaskForm";
 
 export default async function ManagePage({
   params,
@@ -18,7 +19,7 @@ export default async function ManagePage({
   const [{ data: tasks }, { data: memberships }] = await Promise.all([
     supabase
       .from("tasks")
-      .select("*")
+      .select("*, task_categories(id, name, color)")
       .eq("event_id", eventId)
       .is("deleted_at", null)
       .order("start_time", { ascending: true }),
@@ -63,6 +64,12 @@ export default async function ManagePage({
         <div className="flex gap-2 text-sm">
           <Link href={`/events/${eventId}/manage/tasks/new`} className="rounded-md bg-blue-600 text-white px-3 py-1.5 font-medium hover:bg-blue-700">
             New task
+          </Link>
+          <Link href={`/events/${eventId}/manage/categories`} className="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-50">
+            Categories
+          </Link>
+          <Link href={`/events/${eventId}/manage/templates`} className="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-50">
+            Templates
           </Link>
           <Link href={`/events/${eventId}/manage/members`} className="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-50">
             Members
@@ -114,15 +121,20 @@ export default async function ManagePage({
         <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
           {allTasks.map((task) => (
             <li key={task.id} className="flex items-center justify-between gap-3 px-4 py-3">
-              <div className="min-w-0">
-                <p className="font-medium truncate">{task.title}</p>
-                <p className="text-sm text-neutral-600">
-                  {formatTaskRange(task.start_time, task.end_time)}
-                  {task.location ? ` · ${task.location}` : ""} ·{" "}
-                  {task.assigned_to ? nameById.get(task.assigned_to) ?? "Unknown" : (
-                    <span className="text-amber-600">Unassigned</span>
-                  )}
-                </p>
+              <div className="min-w-0 flex items-start gap-2">
+                <span className="mt-1.5 shrink-0">
+                  <CategoryDot category={task.task_categories} />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-medium truncate">{task.title}</p>
+                  <p className="text-sm text-neutral-600">
+                    {formatTaskRange(task.start_time, task.end_time)}
+                    {task.location ? ` · ${task.location}` : ""} ·{" "}
+                    {task.assigned_to ? nameById.get(task.assigned_to) ?? "Unknown" : (
+                      <span className="text-amber-600">Unassigned</span>
+                    )}
+                  </p>
+                </div>
               </div>
               <div className="flex items-center gap-3 text-sm shrink-0">
                 <Link href={`/events/${eventId}/manage/tasks/${task.id}/edit`} className="text-blue-600 hover:underline">

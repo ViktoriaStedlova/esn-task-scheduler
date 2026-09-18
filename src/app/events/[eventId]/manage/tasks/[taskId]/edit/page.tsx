@@ -14,12 +14,13 @@ export default async function EditTaskPage({
   await requireOrganizerAccess(eventId);
   const supabase = await createClient();
 
-  const [{ data: task }, { data: memberships }] = await Promise.all([
+  const [{ data: task }, { data: memberships }, { data: categories }] = await Promise.all([
     supabase.from("tasks").select("*").eq("id", taskId).eq("event_id", eventId).single(),
     supabase
       .from("event_memberships")
       .select("profiles(id, full_name, email)")
       .eq("event_id", eventId),
+    supabase.from("task_categories").select("*").eq("event_id", eventId).order("name"),
   ]);
 
   if (!task) notFound();
@@ -39,6 +40,7 @@ export default async function EditTaskPage({
       <TaskForm
         action={updateTask.bind(null, taskId, eventId)}
         members={members}
+        categories={categories ?? []}
         task={task}
         submitLabel="Save changes"
       />

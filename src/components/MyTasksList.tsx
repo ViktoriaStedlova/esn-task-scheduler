@@ -4,18 +4,26 @@ import { useEffect, useMemo, useState } from "react";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { formatTaskRange, isNowWithin, isToday } from "@/lib/time";
-import type { Task } from "@/lib/database.types";
+import { categoryColorClasses } from "@/lib/colors";
+import type { Task, TaskCategory } from "@/lib/database.types";
 
 export default function MyTasksList({
   eventId,
   profileId,
   initialTasks,
+  categories,
 }: {
   eventId: string;
   profileId: string;
   initialTasks: Task[];
+  categories: TaskCategory[];
 }) {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const categoryById = useMemo(() => {
+    const map = new Map<string, TaskCategory>();
+    for (const c of categories) map.set(c.id, c);
+    return map;
+  }, [categories]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -108,7 +116,16 @@ export default function MyTasksList({
                 </span>
               )}
             </div>
-            <p className="font-medium">{task.title}</p>
+            <p className="font-medium flex items-center gap-1.5">
+              {task.category_id && (
+                <span
+                  className={`inline-block h-2 w-2 rounded-full ${
+                    categoryColorClasses(categoryById.get(task.category_id)?.color).dot
+                  }`}
+                />
+              )}
+              {task.title}
+            </p>
             <p className="text-sm text-neutral-600">{formatTaskRange(task.start_time, task.end_time)}</p>
             {task.location && <p className="text-sm text-neutral-600">{task.location}</p>}
             {task.description && (
