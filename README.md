@@ -19,14 +19,28 @@ Realtime), deployed on Vercel.
    [`supabase/schema.sql`](./supabase/schema.sql), and run it. This creates all tables,
    Row Level Security policies, helper functions, and enables Realtime on `tasks` and
    `event_memberships`.
-4. Go to **Authentication → URL Configuration** and set:
-   - **Site URL**: your production URL (e.g. `https://your-app.vercel.app`) once deployed
-     — `http://localhost:3000` while developing locally.
-   - **Redirect URLs**: add both `http://localhost:3000/auth/callback` and
-     `https://your-app.vercel.app/auth/callback` (magic links and invite emails redirect
-     here).
-5. Magic links are on by default (**Authentication → Providers → Email**). No password is
-   used anywhere in this app.
+4. Go to **Authentication → Sign In / Providers** and turn **off** "Confirm email" — sign-up
+   creates a usable session immediately, with no email round-trip. This is safe for this app
+   because access is already gated by each event's access code.
+5. Email/password is enabled by default (**Authentication → Sign In / Providers → Email**).
+   Sending an actual "invite by email" (Manage → Members) still needs email delivery to
+   work, so set up custom SMTP if you plan to use that feature — see the note below.
+
+### Optional: custom SMTP (only needed for email invites)
+
+Supabase's built-in email sender has a very low rate limit (a handful of emails/hour) and
+free tier "Confirm email" is now off, so day-to-day login/signup doesn't need it at all.
+The only remaining feature that sends email is **Manage → Members → Invite by email**. If
+you want that to work reliably, add custom SMTP under **Authentication → Emails → SMTP
+Settings** — the easiest zero-cost option is your own Gmail account with an
+[App Password](https://myaccount.google.com/apppasswords) (requires 2-Step Verification):
+
+- Host: `smtp.gmail.com`, Port: `587`
+- Username: your Gmail address
+- Password: the generated App Password
+- Sender email: the same Gmail address
+
+Gmail's ~500 emails/day limit is far more than this app needs.
 
 ## 2. Configure environment variables
 
@@ -49,9 +63,9 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Sign in with your email (magic link)
-— the first person to sign in with an access code becomes a volunteer; the first person to
-click "Create a new event" automatically becomes that event's organizer.
+Open [http://localhost:3000](http://localhost:3000). Sign up with email + password — enter
+an access code at sign-up to join an existing event as a volunteer, or leave it blank and
+click "Create a new event" to become that event's organizer.
 
 ## 4. Deploy to Vercel
 
@@ -60,8 +74,6 @@ click "Create a new event" automatically becomes that event's organizer.
 3. In the import screen, add the same three environment variables from `.env.local`
    (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`).
 4. Deploy. Vercel's free tier is sufficient for this app's scale.
-5. Once deployed, go back to Supabase **Authentication → URL Configuration** and make sure
-   your real Vercel URL is set as the **Site URL** and is in **Redirect URLs** (see step 1.4).
 
 ## 5. Backing up data (no automatic backups on the free tier)
 

@@ -1,54 +1,74 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+type Mode = "login" | "signup";
+
 export default function LoginPage() {
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [accessCode, setAccessCode] = useState("");
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "submitting" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setStatus("sending");
+    setStatus("submitting");
     setErrorMessage("");
 
     const supabase = createClient();
-    const redirectTo = new URL("/auth/callback", window.location.origin);
+
+    if (mode === "signup") {
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: fullName.trim() ? { full_name: fullName.trim() } : undefined,
+        },
+      });
+
+      if (error) {
+        setStatus("error");
+        setErrorMessage(error.message);
+        return;
+      }
+
+      if (!data.session) {
+        setStatus("error");
+        setErrorMessage("Could not sign you in automatically — please try logging in.");
+        return;
+      }
+    } else {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error) {
+        setStatus("error");
+        setErrorMessage(error.message);
+        return;
+      }
+    }
+
     if (accessCode.trim()) {
-      redirectTo.searchParams.set("access_code", accessCode.trim().toUpperCase());
+      const { error: joinError } = await supabase.rpc("join_event_by_access_code", {
+        p_access_code: accessCode.trim().toUpperCase(),
+      });
+      if (joinError) {
+        setStatus("error");
+        setErrorMessage(`Signed in, but couldn't join that event: ${joinError.message}`);
+        return;
+      }
     }
 
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: {
-        emailRedirectTo: redirectTo.toString(),
-        data: fullName.trim() ? { full_name: fullName.trim() } : undefined,
-      },
-    });
-
-    if (error) {
-      setStatus("error");
-      setErrorMessage(error.message);
-      return;
-    }
-    setStatus("sent");
-  }
-
-  if (status === "sent") {
-    return (
-      <main className="flex-1 flex items-center justify-center px-4">
-        <div className="max-w-sm w-full text-center space-y-3">
-          <h1 className="text-xl font-semibold">Check your email</h1>
-          <p className="text-sm text-neutral-600">
-            We sent a sign-in link to <span className="font-medium">{email}</span>. Open it
-            on this device to continue.
-          </p>
-        </div>
-      </main>
-    );
+    router.replace("/events");
+    router.refresh();
   }
 
   return (
@@ -57,11 +77,58 @@ export default function LoginPage() {
         <div className="space-y-1 text-center">
           <h1 className="text-xl font-semibold">ESN Task Scheduler</h1>
           <p className="text-sm text-neutral-600">
-            Sign in with your email — no password needed.
+            {mode === "login" ? "Log in with your email and password." : "Create your account."}
           </p>
         </div>
 
+        <div className="flex rounded-md border border-neutral-300 p-1 text-sm">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("login");
+              setStatus("idle");
+              setErrorMessage("");
+            }}
+            className={`flex-1 rounded py-1.5 font-medium ${
+              mode === "login" ? "bg-neutral-900 text-white" : "text-neutral-600"
+            }`}
+          >
+            Log in
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("signup");
+              setStatus("idle");
+              setErrorMessage("");
+            }}
+            className={`flex-1 rounded py-1.5 font-medium ${
+              mode === "signup" ? "bg-neutral-900 text-white" : "text-neutral-600"
+            }`}
+          >
+            Sign up
+          </button>
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === "signup" && (
+            <div>
+              <label htmlFor="fullName" className="block text-sm font-medium mb-1">
+                Full name
+              </label>
+              <input
+                id="fullName"
+                type="text"
+                required
+                autoComplete="name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Jane Doe"
+              />
+            </div>
+          )}
+
           <div>
             <label htmlFor="email" className="block text-sm font-medium mb-1">
               Email
@@ -79,17 +146,19 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label htmlFor="fullName" className="block text-sm font-medium mb-1">
-              Full name <span className="text-neutral-400 font-normal">(first time only)</span>
+            <label htmlFor="password" className="block text-sm font-medium mb-1">
+              Password
             </label>
             <input
-              id="fullName"
-              type="text"
-              autoComplete="name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              id="password"
+              type="password"
+              required
+              minLength={6}
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Jane Doe"
+              placeholder="••••••••"
             />
           </div>
 
@@ -108,16 +177,20 @@ export default function LoginPage() {
             />
           </div>
 
-          {status === "error" && (
-            <p className="text-sm text-red-600">{errorMessage}</p>
-          )}
+          {status === "error" && <p className="text-sm text-red-600">{errorMessage}</p>}
 
           <button
             type="submit"
-            disabled={status === "sending"}
+            disabled={status === "submitting"}
             className="w-full rounded-md bg-blue-600 text-white text-sm font-medium py-2.5 hover:bg-blue-700 disabled:opacity-50"
           >
-            {status === "sending" ? "Sending link…" : "Send sign-in link"}
+            {status === "submitting"
+              ? mode === "login"
+                ? "Logging in…"
+                : "Creating account…"
+              : mode === "login"
+              ? "Log in"
+              : "Create account"}
           </button>
         </form>
       </div>
