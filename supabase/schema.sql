@@ -1,0 +1,255 @@
+-- ESN Task Scheduler — full schema, RLS policies, triggers, and Realtime setup.
+-- Run this once against a fresh Supabase project (SQL Editor, or `supabase db push`).
+
+-- ============================================================================
+-- Extensions
+-- ============================================================================
+create extension if not exists "pgcrypto";
+
+-- ============================================================================
+-- Tables
+-- ============================================================================
+
+create table public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  full_name text not null default '',
+  email text not null,
+  created_at timestamptz not null default now()
+);
+
+create table public.events (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  start_date date not null,
+  end_date date not null,
+  location text,
+  access_code text not null unique,
+  created_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table public.event_memberships (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events (id) on delete cascade,
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  role text not null default 'volunteer' check (role in ('organizer', 'volunteer')),
+  created_at timestamptz not null default now(),
+  unique (event_id, profile_id)
+);
+
+create table public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events (id) on delete cascade,
+  title text not null,
+  description text,
+  location text,
+  start_time timestamptz not null,
+  end_time timestamptz not null,
+  assigned_to uuid references public.profiles (id) on delete set null,
+  created_by uuid references public.profiles (id) on delete set null,
+  deleted_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint task_end_after_start check (end_time > start_time)
+);
+
+create index tasks_event_id_idx on public.tasks (event_id);
+create index tasks_assigned_to_idx on public.tasks (assigned_to);
+create index tasks_event_time_idx on public.tasks (event_id, start_time);
+create index event_memberships_event_id_idx on public.event_memberships (event_id);
+create index event_memberships_profile_id_idx on public.event_memberships (profile_id);
+
+-- Full row images on UPDATE/DELETE so Realtime payloads carry old + new values.
+alter table public.tasks replica identity full;
+
+-- ============================================================================
+-- updated_at trigger
+-- ============================================================================
+
+create function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+create trigger tasks_set_updated_at
+  before update on public.tasks
+  for each row
+  execute function public.set_updated_at();
+
+-- ============================================================================
+-- Auto-create a profile row whenever a new auth user signs up
+-- ============================================================================
+
+create function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (id, full_name, email)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    new.email
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row
+  execute function public.handle_new_user();
+
+-- ============================================================================
+-- Helper functions (SECURITY DEFINER to avoid recursive RLS on event_memberships)
+-- ============================================================================
+
+create function public.is_event_member(p_event_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.event_memberships
+    where event_id = p_event_id and profile_id = auth.uid()
+  );
+$$;
+
+create function public.is_event_organizer(p_event_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.event_memberships
+    where event_id = p_event_id and profile_id = auth.uid() and role = 'organizer'
+  );
+$$;
+
+-- Join an event as a volunteer using its access code. SECURITY DEFINER because
+-- a regular user has no SELECT access to events they aren't a member of yet.
+create function public.join_event_by_access_code(p_access_code text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_event_id uuid;
+begin
+  select id into v_event_id from public.events where access_code = p_access_code;
+
+  if v_event_id is null then
+    raise exception 'Invalid access code';
+  end if;
+
+  insert into public.event_memberships (event_id, profile_id, role)
+  values (v_event_id, auth.uid(), 'volunteer')
+  on conflict (event_id, profile_id) do nothing;
+
+  return v_event_id;
+end;
+$$;
+
+grant execute on function public.join_event_by_access_code(text) to authenticated;
+
+-- ============================================================================
+-- Row Level Security
+-- ============================================================================
+
+alter table public.profiles enable row level security;
+alter table public.events enable row level security;
+alter table public.event_memberships enable row level security;
+alter table public.tasks enable row level security;
+
+-- profiles: visible to yourself and anyone who shares an event with you
+-- (needed to render names in the timeline, member lists, assignment pickers).
+create policy "profiles_select_self_or_event_peer"
+  on public.profiles for select
+  using (
+    id = auth.uid()
+    or exists (
+      select 1
+      from public.event_memberships mine
+      join public.event_memberships theirs on theirs.event_id = mine.event_id
+      where mine.profile_id = auth.uid() and theirs.profile_id = public.profiles.id
+    )
+  );
+
+create policy "profiles_update_self"
+  on public.profiles for update
+  using (id = auth.uid())
+  with check (id = auth.uid());
+
+-- events: visible to members; creatable by any signed-in user; editable by organizers.
+create policy "events_select_members"
+  on public.events for select
+  using (public.is_event_member(id));
+
+create policy "events_insert_authenticated"
+  on public.events for insert
+  with check (created_by = auth.uid());
+
+create policy "events_update_organizers"
+  on public.events for update
+  using (public.is_event_organizer(id))
+  with check (public.is_event_organizer(id));
+
+-- event_memberships: members can see their event's roster; organizers manage it;
+-- the event creator may bootstrap their own first (organizer) membership row.
+create policy "memberships_select_event_peers"
+  on public.event_memberships for select
+  using (public.is_event_member(event_id));
+
+create policy "memberships_insert_bootstrap_creator"
+  on public.event_memberships for insert
+  with check (
+    profile_id = auth.uid()
+    and role = 'organizer'
+    and exists (
+      select 1 from public.events e
+      where e.id = event_id and e.created_by = auth.uid()
+    )
+  );
+
+create policy "memberships_manage_organizers"
+  on public.event_memberships for all
+  using (public.is_event_organizer(event_id))
+  with check (public.is_event_organizer(event_id));
+
+-- tasks: members read non-deleted tasks; organizers also read soft-deleted ones
+-- (the "trash" / restore view); only organizers write.
+create policy "tasks_select_members"
+  on public.tasks for select
+  using (
+    public.is_event_member(event_id)
+    and (deleted_at is null or public.is_event_organizer(event_id))
+  );
+
+create policy "tasks_insert_organizers"
+  on public.tasks for insert
+  with check (public.is_event_organizer(event_id));
+
+create policy "tasks_update_organizers"
+  on public.tasks for update
+  using (public.is_event_organizer(event_id))
+  with check (public.is_event_organizer(event_id));
+
+-- ============================================================================
+-- Realtime
+-- ============================================================================
+
+alter publication supabase_realtime add table public.tasks;
+alter publication supabase_realtime add table public.event_memberships;

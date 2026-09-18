@@ -1,36 +1,108 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ESN Task Scheduler
 
-## Getting Started
+A mobile-friendly web app for assigning and viewing volunteer task shifts at ESN events
+(CEP, National Assembly, ESN Adventure Train, etc). Organizers create and assign tasks;
+every member of an event can see the full shared schedule and their own personal task list.
 
-First, run the development server:
+Built with Next.js (App Router, TypeScript), Tailwind CSS, and Supabase (Postgres, Auth,
+Realtime), deployed on Vercel.
+
+## 1. Create the Supabase project
+
+1. Go to [supabase.com](https://supabase.com) and create a new project (free tier is fine
+   for ~50 people per event).
+2. Wait for provisioning, then open **Project Settings → API** and note down:
+   - **Project URL**
+   - **anon public** key
+   - **service_role** key (keep this secret — server-only)
+3. Open the **SQL Editor** in the Supabase dashboard, paste the entire contents of
+   [`supabase/schema.sql`](./supabase/schema.sql), and run it. This creates all tables,
+   Row Level Security policies, helper functions, and enables Realtime on `tasks` and
+   `event_memberships`.
+4. Go to **Authentication → URL Configuration** and set:
+   - **Site URL**: your production URL (e.g. `https://your-app.vercel.app`) once deployed
+     — `http://localhost:3000` while developing locally.
+   - **Redirect URLs**: add both `http://localhost:3000/auth/callback` and
+     `https://your-app.vercel.app/auth/callback` (magic links and invite emails redirect
+     here).
+5. Magic links are on by default (**Authentication → Providers → Email**). No password is
+   used anywhere in this app.
+
+## 2. Configure environment variables
+
+Copy the example file and fill in the three values from step 1:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.local.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+```
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 3. Run locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm install
+npm run dev
+```
 
-## Learn More
+Open [http://localhost:3000](http://localhost:3000). Sign in with your email (magic link)
+— the first person to sign in with an access code becomes a volunteer; the first person to
+click "Create a new event" automatically becomes that event's organizer.
 
-To learn more about Next.js, take a look at the following resources:
+## 4. Deploy to Vercel
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Push this repo to GitHub (already done if you're reading this from the repo).
+2. Go to [vercel.com/new](https://vercel.com/new) and import the GitHub repository.
+3. In the import screen, add the same three environment variables from `.env.local`
+   (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`).
+4. Deploy. Vercel's free tier is sufficient for this app's scale.
+5. Once deployed, go back to Supabase **Authentication → URL Configuration** and make sure
+   your real Vercel URL is set as the **Site URL** and is in **Redirect URLs** (see step 1.4).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 5. Backing up data (no automatic backups on the free tier)
 
-## Deploy on Vercel
+Supabase's free tier does not include automatic daily backups (that requires the $25/mo Pro
+plan). Two things mitigate this at this app's scale (~50 people/event):
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **Soft delete**: tasks are never hard-deleted from the database. Deleting a task in the
+  UI just sets `deleted_at`, and organizers can restore it from **Manage → Trash**.
+- **Manual export**: before and after each event, export a copy of the database. Easiest
+  way, using the Supabase CLI:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+  ```bash
+  npm install -g supabase
+  supabase login
+  supabase link --project-ref your-project-ref
+  supabase db dump --data-only -f backup-$(date +%Y-%m-%d).sql
+  ```
+
+  Or from the dashboard: **Project Settings → Database → Backups** has a manual "Download
+  backup" option for the current schema+data snapshot on any plan. Keep these files
+  somewhere safe (not committed to git).
+
+## Known limitations (v1)
+
+- If an organizer deletes a task that's currently assigned to someone, that volunteer's
+  open tab won't instantly remove it via Realtime (Postgres Realtime only pushes a change
+  to clients who are still allowed to read the *new* row state, and a soft-deleted row is
+  no longer visible to volunteers under Row Level Security). It disappears on their next
+  page load/navigation. Every other kind of live update — new tasks, reassignment, time/
+  location edits, restoring a deleted task — propagates instantly to everyone.
+- No self-signup on open shifts, shift swapping, or push notifications yet — planned for a
+  later version (see the project brief for the full v3 list).
+
+## Data model
+
+- `events` — one row per event, joined via a short `access_code`.
+- `profiles` — one row per signed-in person (auto-created on first sign-in).
+- `event_memberships` — links a profile to an event with a role (`organizer` or
+  `volunteer`).
+- `tasks` — a shift: title, description, location, start/end time, optional assignee,
+  soft-deletable via `deleted_at`.
+
+Row Level Security enforces: any event member can read that event's non-deleted tasks;
+only organizers can create, edit, (soft-)delete, or restore tasks, or manage membership.

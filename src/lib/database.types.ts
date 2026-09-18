@@ -1,0 +1,183 @@
+export type Role = "organizer" | "volunteer";
+
+export interface Database {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string;
+          full_name: string;
+          email: string;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          email: string;
+          full_name?: string;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          full_name: string;
+          email: string;
+          created_at: string;
+        }>;
+        Relationships: [];
+      };
+      events: {
+        Row: {
+          id: string;
+          name: string;
+          start_date: string;
+          end_date: string;
+          location: string | null;
+          access_code: string;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          start_date: string;
+          end_date: string;
+          location?: string | null;
+          access_code: string;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          name: string;
+          start_date: string;
+          end_date: string;
+          location: string | null;
+          access_code: string;
+          created_by: string | null;
+          created_at: string;
+        }>;
+        Relationships: [];
+      };
+      event_memberships: {
+        Row: {
+          id: string;
+          event_id: string;
+          profile_id: string;
+          role: Role;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          profile_id: string;
+          role?: Role;
+          created_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          event_id: string;
+          profile_id: string;
+          role: Role;
+          created_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: "event_memberships_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "event_memberships_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      tasks: {
+        Row: {
+          id: string;
+          event_id: string;
+          title: string;
+          description: string | null;
+          location: string | null;
+          start_time: string;
+          end_time: string;
+          assigned_to: string | null;
+          created_by: string | null;
+          deleted_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          title: string;
+          description?: string | null;
+          location?: string | null;
+          start_time: string;
+          end_time: string;
+          assigned_to?: string | null;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<{
+          id: string;
+          event_id: string;
+          title: string;
+          description: string | null;
+          location: string | null;
+          start_time: string;
+          end_time: string;
+          assigned_to: string | null;
+          created_by: string | null;
+          deleted_at: string | null;
+          created_at: string;
+          updated_at: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: "tasks_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: false;
+            referencedRelation: "events";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_assigned_to_fkey";
+            columns: ["assigned_to"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: {
+      join_event_by_access_code: {
+        Args: { p_access_code: string };
+        Returns: string;
+      };
+      is_event_organizer: {
+        Args: { p_event_id: string };
+        Returns: boolean;
+      };
+      is_event_member: {
+        Args: { p_event_id: string };
+        Returns: boolean;
+      };
+    };
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+}
+
+export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+export type EventRow = Database["public"]["Tables"]["events"]["Row"];
+export type EventMembership = Database["public"]["Tables"]["event_memberships"]["Row"];
+export type Task = Database["public"]["Tables"]["tasks"]["Row"];

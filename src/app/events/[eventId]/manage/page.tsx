@@ -1,0 +1,142 @@
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { requireOrganizerAccess } from "@/lib/current-user";
+import { formatTaskRange } from "@/lib/time";
+import { tasksOverlap } from "@/lib/time";
+import type { Task } from "@/lib/database.types";
+import DeleteTaskButton from "@/components/DeleteTaskButton";
+
+export default async function ManagePage({
+  params,
+}: {
+  params: Promise<{ eventId: string }>;
+}) {
+  const { eventId } = await params;
+  await requireOrganizerAccess(eventId);
+  const supabase = await createClient();
+
+  const [{ data: tasks }, { data: memberships }] = await Promise.all([
+    supabase
+      .from("tasks")
+      .select("*")
+      .eq("event_id", eventId)
+      .is("deleted_at", null)
+      .order("start_time", { ascending: true }),
+    supabase
+      .from("event_memberships")
+      .select("profile_id, profiles(id, full_name, email)")
+      .eq("event_id", eventId),
+  ]);
+
+  const nameById = new Map<string, string>();
+  for (const m of memberships ?? []) {
+    const p = m.profiles as unknown as { id: string; full_name: string; email: string } | null;
+    if (p) nameById.set(p.id, p.full_name || p.email);
+  }
+
+  const allTasks = tasks ?? [];
+  const unassigned = allTasks.filter((t) => !t.assigned_to);
+
+  const overlaps: { a: Task; b: Task; person: string }[] = [];
+  const byPerson = new Map<string, Task[]>();
+  for (const t of allTasks) {
+    if (!t.assigned_to) continue;
+    const list = byPerson.get(t.assigned_to) ?? [];
+    list.push(t);
+    byPerson.set(t.assigned_to, list);
+  }
+  for (const [personId, personTasks] of byPerson) {
+    const sorted = [...personTasks].sort((a, b) => a.start_time.localeCompare(b.start_time));
+    for (let i = 0; i < sorted.length - 1; i++) {
+      for (let j = i + 1; j < sorted.length; j++) {
+        if (tasksOverlap(sorted[i].start_time, sorted[i].end_time, sorted[j].start_time, sorted[j].end_time)) {
+          overlaps.push({ a: sorted[i], b: sorted[j], person: nameById.get(personId) ?? "Unknown" });
+        }
+      }
+    }
+  }
+
+  return (
+    <main className="flex-1 max-w-4xl mx-auto w-full px-4 py-6 space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">Manage</h2>
+        <div className="flex gap-2 text-sm">
+          <Link href={`/events/${eventId}/manage/tasks/new`} className="rounded-md bg-blue-600 text-white px-3 py-1.5 font-medium hover:bg-blue-700">
+            New task
+          </Link>
+          <Link href={`/events/${eventId}/manage/members`} className="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-50">
+            Members
+          </Link>
+          <Link href={`/events/${eventId}/manage/trash`} className="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-50">
+            Trash
+          </Link>
+        </div>
+      </div>
+
+      {(unassigned.length > 0 || overlaps.length > 0) && (
+        <div className="space-y-4">
+          {unassigned.length > 0 && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
+              <p className="font-medium text-amber-900 text-sm mb-2">
+                {unassigned.length} unassigned task{unassigned.length === 1 ? "" : "s"}
+              </p>
+              <ul className="space-y-1 text-sm text-amber-800">
+                {unassigned.map((t) => (
+                  <li key={t.id}>
+                    <Link href={`/events/${eventId}/manage/tasks/${t.id}/edit`} className="hover:underline">
+                      {t.title} — {formatTaskRange(t.start_time, t.end_time)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {overlaps.length > 0 && (
+            <div className="rounded-lg border border-red-300 bg-red-50 p-4">
+              <p className="font-medium text-red-900 text-sm mb-2">
+                {overlaps.length} scheduling conflict{overlaps.length === 1 ? "" : "s"}
+              </p>
+              <ul className="space-y-1 text-sm text-red-800">
+                {overlaps.map(({ a, b, person }) => (
+                  <li key={`${a.id}-${b.id}`}>
+                    {person}: &quot;{a.title}&quot; overlaps &quot;{b.title}&quot; (
+                    {formatTaskRange(a.start_time, a.end_time)} / {formatTaskRange(b.start_time, b.end_time)})
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div>
+        <h3 className="font-medium text-sm text-neutral-500 mb-2">All tasks</h3>
+        <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
+          {allTasks.map((task) => (
+            <li key={task.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className="font-medium truncate">{task.title}</p>
+                <p className="text-sm text-neutral-600">
+                  {formatTaskRange(task.start_time, task.end_time)}
+                  {task.location ? ` · ${task.location}` : ""} ·{" "}
+                  {task.assigned_to ? nameById.get(task.assigned_to) ?? "Unknown" : (
+                    <span className="text-amber-600">Unassigned</span>
+                  )}
+                </p>
+              </div>
+              <div className="flex items-center gap-3 text-sm shrink-0">
+                <Link href={`/events/${eventId}/manage/tasks/${task.id}/edit`} className="text-blue-600 hover:underline">
+                  Edit
+                </Link>
+                <DeleteTaskButton eventId={eventId} taskId={task.id} />
+              </div>
+            </li>
+          ))}
+          {allTasks.length === 0 && (
+            <li className="px-4 py-6 text-sm text-neutral-500 text-center">No tasks yet.</li>
+          )}
+        </ul>
+      </div>
+    </main>
+  );
+}
