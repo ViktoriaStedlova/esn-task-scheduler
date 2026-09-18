@@ -194,9 +194,12 @@ create policy "profiles_update_self"
   with check (id = auth.uid());
 
 -- events: visible to members; creatable by any signed-in user; editable by organizers.
+-- The creator can also see the event before their organizer membership row exists yet
+-- (needed for INSERT ... RETURNING right after creating the event, which Postgres RLS
+-- checks against this SELECT policy too).
 create policy "events_select_members"
   on public.events for select
-  using (public.is_event_member(id));
+  using (public.is_event_member(id) or created_by = auth.uid());
 
 create policy "events_insert_authenticated"
   on public.events for insert
