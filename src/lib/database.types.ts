@@ -18,6 +18,7 @@ export interface Database {
         Row: {
           id: string;
           full_name: string;
+          nickname: string | null;
           email: string | null;
           is_placeholder: boolean;
           created_at: string;
@@ -26,12 +27,14 @@ export interface Database {
           id?: string;
           email?: string | null;
           full_name?: string;
+          nickname?: string | null;
           is_placeholder?: boolean;
           created_at?: string;
         };
         Update: Partial<{
           id: string;
           full_name: string;
+          nickname: string | null;
           email: string | null;
           is_placeholder: boolean;
           created_at: string;

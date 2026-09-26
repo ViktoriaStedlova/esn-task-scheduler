@@ -3,6 +3,7 @@ import { requireOrganizerAccess } from "@/lib/current-user";
 import TaskForm from "@/components/TaskForm";
 import TemplatePicker from "@/components/TemplatePicker";
 import { createTask } from "@/app/events/actions";
+import { displayName } from "@/lib/profile";
 
 export default async function NewTaskPage({
   params,
@@ -21,17 +22,17 @@ export default async function NewTaskPage({
       supabase.from("events").select("start_date, end_date").eq("id", eventId).single(),
       supabase
         .from("event_memberships")
-        .select("profiles(id, full_name, email)")
+        .select("profiles(id, full_name, nickname, email)")
         .eq("event_id", eventId),
       supabase.from("task_categories").select("*").eq("event_id", eventId).order("name"),
       supabase.from("task_templates").select("*").eq("event_id", eventId).order("title"),
     ]);
 
-  type MemberProfile = { id: string; full_name: string; email: string | null };
+  type MemberProfile = { id: string; full_name: string; nickname: string | null; email: string | null };
   const members = (memberships ?? [])
     .map((m) => m.profiles as unknown as MemberProfile | null)
     .filter((p): p is MemberProfile => p !== null)
-    .map((p) => ({ id: p.id, name: p.full_name || p.email || "Unnamed" }))
+    .map((p) => ({ id: p.id, name: displayName(p) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const selectedTemplate = templateId

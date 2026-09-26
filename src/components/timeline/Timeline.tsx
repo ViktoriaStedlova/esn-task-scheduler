@@ -286,7 +286,9 @@ export default function Timeline({
                             {formatTime(task.start_time)}–{formatTime(task.end_time)}
                             {task.location ? ` · ${task.location}` : ""}
                           </p>
-                          <span className="inline-block mt-0.5 max-w-full truncate rounded bg-black/60 text-white text-[10px] leading-tight px-1 py-0.5">
+                          <span
+                            className={`inline-block mt-0.5 max-w-full truncate rounded ${classes.chip} text-white text-[10px] leading-tight px-1 py-0.5`}
+                          >
                             {member.name}
                           </span>
                         </div>

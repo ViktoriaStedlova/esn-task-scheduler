@@ -17,6 +17,7 @@ create extension if not exists "pgcrypto";
 create table public.profiles (
   id uuid primary key default gen_random_uuid(),
   full_name text not null default '',
+  nickname text,
   email text,
   is_placeholder boolean not null default false,
   created_at timestamptz not null default now()

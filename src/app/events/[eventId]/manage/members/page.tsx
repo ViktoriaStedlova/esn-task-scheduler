@@ -3,6 +3,7 @@ import { requireOrganizerAccess } from "@/lib/current-user";
 import { addMemberByEmail, addPlaceholderMember, updateMemberRole } from "@/app/events/actions";
 import RemoveMemberButton from "@/components/RemoveMemberButton";
 import ClaimPlaceholderForm from "@/components/ClaimPlaceholderForm";
+import { displayName } from "@/lib/profile";
 
 export default async function MembersPage({
   params,
@@ -17,11 +18,17 @@ export default async function MembersPage({
     supabase.from("events").select("access_code").eq("id", eventId).single(),
     supabase
       .from("event_memberships")
-      .select("id, role, profiles(id, full_name, email, is_placeholder)")
+      .select("id, role, profiles(id, full_name, nickname, email, is_placeholder)")
       .eq("event_id", eventId),
   ]);
 
-  type MemberProfile = { id: string; full_name: string; email: string | null; is_placeholder: boolean };
+  type MemberProfile = {
+    id: string;
+    full_name: string;
+    nickname: string | null;
+    email: string | null;
+    is_placeholder: boolean;
+  };
   const allMembers = (memberships ?? [])
     .map((m) => {
       const p = m.profiles as unknown as MemberProfile | null;
@@ -30,7 +37,7 @@ export default async function MembersPage({
         membershipId: m.id,
         role: m.role,
         profileId: p.id,
-        name: p.full_name || p.email || "Unnamed",
+        name: displayName(p),
         email: p.email,
         isPlaceholder: p.is_placeholder,
       };

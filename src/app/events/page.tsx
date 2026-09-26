@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/current-user";
 import { createEvent, joinEventByCode } from "./actions";
 import { formatDayLabel } from "@/lib/time";
+import { displayName } from "@/lib/profile";
 
 export default async function EventsPage() {
   const profile = await requireProfile();
@@ -25,7 +26,10 @@ export default async function EventsPage() {
       <header>
         <h1 className="text-xl font-semibold">Your events</h1>
         <p className="text-sm text-neutral-600 mt-1">
-          Signed in as {profile.full_name || profile.email}
+          Signed in as {displayName(profile)} ·{" "}
+          <Link href="/account" className="text-esn-blue hover:underline">
+            Edit profile
+          </Link>
         </p>
       </header>
 

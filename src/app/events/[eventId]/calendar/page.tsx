@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/current-user";
+import { displayName } from "@/lib/profile";
 import Timeline from "@/components/timeline/Timeline";
 
 export default async function CalendarPage({
@@ -16,7 +17,7 @@ export default async function CalendarPage({
       supabase.from("events").select("*").eq("id", eventId).single(),
       supabase
         .from("event_memberships")
-        .select("role, profiles(id, full_name, email)")
+        .select("role, profiles(id, full_name, nickname, email)")
         .eq("event_id", eventId),
       supabase
         .from("tasks")
@@ -34,7 +35,7 @@ export default async function CalendarPage({
     .flatMap((m) => {
       const p = m.profiles;
       if (!p) return [];
-      return [{ id: p.id, name: p.full_name || p.email || "Unnamed", role: m.role }];
+      return [{ id: p.id, name: displayName(p), role: m.role }];
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 

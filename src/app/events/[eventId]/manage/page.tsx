@@ -6,6 +6,7 @@ import { tasksOverlap } from "@/lib/time";
 import type { Task } from "@/lib/database.types";
 import DeleteTaskButton from "@/components/DeleteTaskButton";
 import { CategoryDot } from "@/components/TaskForm";
+import { displayName } from "@/lib/profile";
 
 export default async function ManagePage({
   params,
@@ -25,14 +26,16 @@ export default async function ManagePage({
       .order("start_time", { ascending: true }),
     supabase
       .from("event_memberships")
-      .select("profile_id, profiles(id, full_name, email)")
+      .select("profile_id, profiles(id, full_name, nickname, email)")
       .eq("event_id", eventId),
   ]);
 
   const nameById = new Map<string, string>();
   for (const m of memberships ?? []) {
-    const p = m.profiles as unknown as { id: string; full_name: string; email: string } | null;
-    if (p) nameById.set(p.id, p.full_name || p.email);
+    const p = m.profiles as unknown as
+      | { id: string; full_name: string; nickname: string | null; email: string | null }
+      | null;
+    if (p) nameById.set(p.id, displayName(p));
   }
 
   const allTasks = tasks ?? [];
