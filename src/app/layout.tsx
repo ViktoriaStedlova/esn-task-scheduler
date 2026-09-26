@@ -23,7 +23,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <div
+          aria-hidden
+          className="h-1.5 w-full shrink-0"
+          style={{
+            background:
+              "linear-gradient(90deg, var(--esn-cyan), var(--esn-magenta), var(--esn-orange), var(--esn-green))",
+          }}
+        />
+        {children}
+      </body>
     </html>
   );
 }

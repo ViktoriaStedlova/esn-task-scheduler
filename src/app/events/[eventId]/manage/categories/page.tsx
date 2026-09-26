@@ -36,7 +36,7 @@ export default async function CategoriesPage({
           <ColorSwatchPicker name="color" />
           <button
             type="submit"
-            className="w-full rounded-md bg-blue-600 text-white text-sm font-medium py-2 hover:bg-blue-700"
+            className="w-full rounded-md bg-esn-blue text-white text-sm font-medium py-2 hover:bg-esn-blue/90"
           >
             Add category
           </button>

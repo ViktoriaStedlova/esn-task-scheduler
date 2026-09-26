@@ -50,7 +50,7 @@ export default async function EventLayout({
             </p>
           </div>
           {isOrganizer && (
-            <span className="shrink-0 text-xs rounded-full bg-blue-100 text-blue-700 px-2.5 py-1 font-medium">
+            <span className="shrink-0 text-xs rounded-full bg-esn-magenta/10 text-esn-magenta px-2.5 py-1 font-medium">
               Organizer
             </span>
           )}

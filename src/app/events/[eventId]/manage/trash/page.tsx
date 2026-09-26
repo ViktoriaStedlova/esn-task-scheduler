@@ -31,7 +31,7 @@ export default async function TrashPage({
               <p className="text-sm text-neutral-600">{formatTaskRange(task.start_time, task.end_time)}</p>
             </div>
             <form action={restoreTask.bind(null, task.id, eventId)}>
-              <button type="submit" className="text-sm text-blue-600 hover:underline">
+              <button type="submit" className="text-sm text-esn-blue hover:underline">
                 Restore
               </button>
             </form>

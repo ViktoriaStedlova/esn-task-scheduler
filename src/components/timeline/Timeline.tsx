@@ -164,12 +164,12 @@ export default function Timeline({
               <div className="flex justify-between text-xs pb-1 border-b border-neutral-100 mb-1">
                 <button
                   type="button"
-                  className="text-blue-600"
+                  className="text-esn-blue"
                   onClick={() => setSelectedPeople(members.map((m) => m.id))}
                 >
                   All
                 </button>
-                <button type="button" className="text-blue-600" onClick={() => setSelectedPeople([])}>
+                <button type="button" className="text-esn-blue" onClick={() => setSelectedPeople([])}>
                   None
                 </button>
               </div>

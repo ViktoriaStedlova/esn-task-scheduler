@@ -35,7 +35,7 @@ export default async function EventsPage() {
             <li key={event.id}>
               <Link
                 href={`/events/${event.id}/calendar`}
-                className="flex items-center justify-between rounded-lg border border-neutral-200 px-4 py-3 hover:border-blue-400 hover:bg-blue-50 transition-colors"
+                className="flex items-center justify-between rounded-lg border border-neutral-200 px-4 py-3 hover:border-esn-cyan hover:bg-esn-cyan/5 transition-colors"
               >
                 <div>
                   <p className="font-medium">{event.name}</p>
@@ -70,7 +70,7 @@ export default async function EventsPage() {
             />
             <button
               type="submit"
-              className="w-full rounded-md bg-neutral-900 text-white text-sm font-medium py-2 hover:bg-neutral-700"
+              className="w-full rounded-md bg-esn-blue text-white text-sm font-medium py-2 hover:bg-esn-blue/90"
             >
               Join
             </button>
@@ -107,7 +107,7 @@ export default async function EventsPage() {
             />
             <button
               type="submit"
-              className="w-full rounded-md bg-blue-600 text-white text-sm font-medium py-2 hover:bg-blue-700"
+              className="w-full rounded-md bg-esn-blue text-white text-sm font-medium py-2 hover:bg-esn-blue/90"
             >
               Create event
             </button>

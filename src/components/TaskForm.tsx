@@ -167,7 +167,7 @@ export default function TaskForm({
 
       <button
         type="submit"
-        className="w-full rounded-md bg-blue-600 text-white text-sm font-medium py-2.5 hover:bg-blue-700"
+        className="w-full rounded-md bg-esn-blue text-white text-sm font-medium py-2.5 hover:bg-esn-blue/90"
       >
         {submitLabel}
       </button>

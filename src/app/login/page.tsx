@@ -91,7 +91,7 @@ export default function LoginPage() {
               setErrorMessage("");
             }}
             className={`flex-1 rounded py-1.5 font-medium ${
-              mode === "login" ? "bg-neutral-900 text-white" : "text-neutral-600"
+              mode === "login" ? "bg-esn-blue text-white" : "text-neutral-600"
             }`}
           >
             Log in
@@ -104,7 +104,7 @@ export default function LoginPage() {
               setErrorMessage("");
             }}
             className={`flex-1 rounded py-1.5 font-medium ${
-              mode === "signup" ? "bg-neutral-900 text-white" : "text-neutral-600"
+              mode === "signup" ? "bg-esn-blue text-white" : "text-neutral-600"
             }`}
           >
             Sign up
@@ -124,7 +124,7 @@ export default function LoginPage() {
                 autoComplete="name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-esn-cyan"
                 placeholder="Jane Doe"
               />
             </div>
@@ -141,7 +141,7 @@ export default function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-esn-cyan"
               placeholder="you@example.com"
             />
           </div>
@@ -152,7 +152,7 @@ export default function LoginPage() {
                 Password
               </label>
               {mode === "login" && (
-                <Link href="/reset-password" className="text-xs text-blue-600 hover:underline">
+                <Link href="/reset-password" className="text-xs text-esn-blue hover:underline">
                   Forgot password?
                 </Link>
               )}
@@ -165,7 +165,7 @@ export default function LoginPage() {
               autoComplete={mode === "login" ? "current-password" : "new-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-esn-cyan"
               placeholder="••••••••"
             />
           </div>
@@ -180,7 +180,7 @@ export default function LoginPage() {
               type="text"
               value={accessCode}
               onChange={(e) => setAccessCode(e.target.value)}
-              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm uppercase tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm uppercase tracking-widest focus:outline-none focus:ring-2 focus:ring-esn-cyan"
               placeholder="ABC123"
             />
           </div>
@@ -190,7 +190,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={status === "submitting"}
-            className="w-full rounded-md bg-blue-600 text-white text-sm font-medium py-2.5 hover:bg-blue-700 disabled:opacity-50"
+            className="w-full rounded-md bg-esn-blue text-white text-sm font-medium py-2.5 hover:bg-esn-blue/90 disabled:opacity-50"
           >
             {status === "submitting"
               ? mode === "login"

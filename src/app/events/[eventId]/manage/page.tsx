@@ -62,7 +62,7 @@ export default async function ManagePage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Manage</h2>
         <div className="flex gap-2 text-sm">
-          <Link href={`/events/${eventId}/manage/tasks/new`} className="rounded-md bg-blue-600 text-white px-3 py-1.5 font-medium hover:bg-blue-700">
+          <Link href={`/events/${eventId}/manage/tasks/new`} className="rounded-md bg-esn-blue text-white px-3 py-1.5 font-medium hover:bg-esn-blue/90">
             New task
           </Link>
           <Link href={`/events/${eventId}/manage/categories`} className="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-50">
@@ -83,11 +83,11 @@ export default async function ManagePage({
       {(unassigned.length > 0 || overlaps.length > 0) && (
         <div className="space-y-4">
           {unassigned.length > 0 && (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
-              <p className="font-medium text-amber-900 text-sm mb-2">
+            <div className="rounded-lg border border-esn-orange/40 bg-esn-orange/10 p-4">
+              <p className="font-medium text-orange-900 text-sm mb-2">
                 {unassigned.length} unassigned task{unassigned.length === 1 ? "" : "s"}
               </p>
-              <ul className="space-y-1 text-sm text-amber-800">
+              <ul className="space-y-1 text-sm text-orange-900/80">
                 {unassigned.map((t) => (
                   <li key={t.id}>
                     <Link href={`/events/${eventId}/manage/tasks/${t.id}/edit`} className="hover:underline">
@@ -131,13 +131,13 @@ export default async function ManagePage({
                     {formatTaskRange(task.start_time, task.end_time)}
                     {task.location ? ` · ${task.location}` : ""} ·{" "}
                     {task.assigned_to ? nameById.get(task.assigned_to) ?? "Unknown" : (
-                      <span className="text-amber-600">Unassigned</span>
+                      <span className="text-orange-700">Unassigned</span>
                     )}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-3 text-sm shrink-0">
-                <Link href={`/events/${eventId}/manage/tasks/${task.id}/edit`} className="text-blue-600 hover:underline">
+                <Link href={`/events/${eventId}/manage/tasks/${task.id}/edit`} className="text-esn-blue hover:underline">
                   Edit
                 </Link>
                 <DeleteTaskButton eventId={eventId} taskId={task.id} />

@@ -93,20 +93,20 @@ export default function MyTasksList({
             key={task.id}
             className={`rounded-lg border p-4 ${
               current
-                ? "border-blue-500 bg-blue-50"
+                ? "border-esn-green bg-esn-green/10"
                 : isNext
-                ? "border-blue-200 bg-blue-50/40"
+                ? "border-esn-cyan/50 bg-esn-cyan/5"
                 : "border-neutral-200"
             }`}
           >
             <div className="flex items-center gap-2 mb-1">
               {current && (
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-blue-700 bg-blue-100 rounded-full px-2 py-0.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-green-800 bg-esn-green/15 rounded-full px-2 py-0.5">
                   Happening now
                 </span>
               )}
               {isNext && (
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-blue-600 bg-blue-100/60 rounded-full px-2 py-0.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-sky-800 bg-esn-cyan/15 rounded-full px-2 py-0.5">
                   Next
                 </span>
               )}

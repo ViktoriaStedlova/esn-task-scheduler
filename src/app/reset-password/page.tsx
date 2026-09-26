@@ -83,7 +83,7 @@ function ResetPasswordForm() {
           <p className="text-sm text-neutral-600">{errorMessage}</p>
           <button
             onClick={() => setStage("request")}
-            className="text-sm text-blue-600 hover:underline"
+            className="text-sm text-esn-blue hover:underline"
           >
             Request a new reset link
           </button>
@@ -113,7 +113,7 @@ function ResetPasswordForm() {
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-esn-cyan"
                 placeholder="••••••••"
               />
             </div>
@@ -121,7 +121,7 @@ function ResetPasswordForm() {
             <button
               type="submit"
               disabled={status === "submitting"}
-              className="w-full rounded-md bg-blue-600 text-white text-sm font-medium py-2.5 hover:bg-blue-700 disabled:opacity-50"
+              className="w-full rounded-md bg-esn-blue text-white text-sm font-medium py-2.5 hover:bg-esn-blue/90 disabled:opacity-50"
             >
               {status === "submitting" ? "Saving…" : "Save new password"}
             </button>
@@ -166,7 +166,7 @@ function ResetPasswordForm() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-esn-cyan"
               placeholder="you@example.com"
             />
           </div>
@@ -174,7 +174,7 @@ function ResetPasswordForm() {
           <button
             type="submit"
             disabled={status === "submitting"}
-            className="w-full rounded-md bg-blue-600 text-white text-sm font-medium py-2.5 hover:bg-blue-700 disabled:opacity-50"
+            className="w-full rounded-md bg-esn-blue text-white text-sm font-medium py-2.5 hover:bg-esn-blue/90 disabled:opacity-50"
           >
             {status === "submitting" ? "Sending link…" : "Send reset link"}
           </button>

@@ -3,6 +3,13 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* ESN brand palette */
+  --esn-cyan: #00aeef;
+  --esn-magenta: #ec008c;
+  --esn-orange: #f47b20;
+  --esn-green: #7ac143;
+  --esn-blue: #2e3192;
 }
 
 @theme inline {
@@ -10,15 +17,15 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --color-esn-cyan: var(--esn-cyan);
+  --color-esn-magenta: var(--esn-magenta);
+  --color-esn-orange: var(--esn-orange);
+  --color-esn-green: var(--esn-green);
+  --color-esn-blue: var(--esn-blue);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* Always the light ESN look — no automatic dark mode. */
 body {
   background: var(--background);
   color: var(--foreground);

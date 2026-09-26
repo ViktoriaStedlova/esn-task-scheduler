@@ -55,7 +55,7 @@ export default async function MembersPage({
             <option value="volunteer">Volunteer</option>
             <option value="organizer">Organizer</option>
           </select>
-          <button type="submit" className="rounded-md bg-blue-600 text-white px-4 py-2 text-sm font-medium hover:bg-blue-700">
+          <button type="submit" className="rounded-md bg-esn-blue text-white px-4 py-2 text-sm font-medium hover:bg-esn-blue/90">
             Invite
           </button>
         </form>
@@ -70,7 +70,7 @@ export default async function MembersPage({
             </div>
             <div className="flex items-center gap-3 text-sm shrink-0">
               <form action={updateMemberRole.bind(null, eventId, m.membershipId, m.role === "organizer" ? "volunteer" : "organizer")}>
-                <button type="submit" className="text-blue-600 hover:underline">
+                <button type="submit" className="text-esn-blue hover:underline">
                   {m.role === "organizer" ? "Make volunteer" : "Make organizer"}
                 </button>
               </form>
