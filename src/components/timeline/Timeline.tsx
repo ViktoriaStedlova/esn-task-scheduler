@@ -14,7 +14,6 @@ interface Member {
   id: string;
   name: string;
   role: string;
-  isPlaceholder?: boolean;
 }
 
 const PX_PER_MIN = 1;
@@ -229,11 +228,8 @@ export default function Timeline({
               const memberTasks = visibleTasks.filter((t) => t.assigned_to === member.id);
               return (
                 <div key={member.id} className="w-40 shrink-0 border-r border-neutral-100">
-                  <div className="h-10 border-b border-neutral-200 flex flex-col items-center justify-center px-2 text-center bg-white">
+                  <div className="h-10 border-b border-neutral-200 flex items-center justify-center px-2 text-center bg-white">
                     <span className="text-xs font-medium truncate w-full">{member.name}</span>
-                    {member.isPlaceholder && (
-                      <span className="text-[10px] text-neutral-400 truncate w-full">not registered</span>
-                    )}
                   </div>
                   <div className="relative" style={{ height: totalMinutes * PX_PER_MIN }}>
                     {hourMarks.map((m) => (
@@ -290,7 +286,9 @@ export default function Timeline({
                             {formatTime(task.start_time)}–{formatTime(task.end_time)}
                             {task.location ? ` · ${task.location}` : ""}
                           </p>
-                          <p className="truncate opacity-70">{member.name}</p>
+                          <span className="inline-block mt-0.5 max-w-full truncate rounded bg-black/60 text-white text-[10px] leading-tight px-1 py-0.5">
+                            {member.name}
+                          </span>
                         </div>
                       );
                     })}

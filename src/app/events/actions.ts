@@ -87,17 +87,23 @@ export async function createTask(eventId: string, formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim() || null;
   const location = String(formData.get("location") ?? "").trim() || null;
-  const day = String(formData.get("day") ?? "");
+  const startDay = String(formData.get("start_day") ?? "");
+  const endDay = String(formData.get("end_day") ?? "");
   const startTimeOfDay = String(formData.get("start_time_of_day") ?? "");
   const endTimeOfDay = String(formData.get("end_time_of_day") ?? "");
   const category_id = String(formData.get("category_id") ?? "") || null;
   const assignees = formData.getAll("assigned_to").map(String).filter(Boolean);
 
-  if (!title || !day || !startTimeOfDay || !endTimeOfDay) {
-    throw new Error("Title, day, start time, and end time are required");
+  if (!title || !startDay || !endDay || !startTimeOfDay || !endTimeOfDay) {
+    throw new Error("Title, start day/time, and end day/time are required");
   }
 
-  const { startIso, endIso } = combineDayAndTime(day, startTimeOfDay, endTimeOfDay);
+  const startIso = combineDayAndTime(startDay, startTimeOfDay);
+  const endIso = combineDayAndTime(endDay, endTimeOfDay);
+
+  if (endIso <= startIso) {
+    throw new Error("End must be after start");
+  }
 
   const base = {
     event_id: eventId,
@@ -131,18 +137,24 @@ export async function updateTask(taskId: string, eventId: string, formData: Form
   const title = String(formData.get("title") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim() || null;
   const location = String(formData.get("location") ?? "").trim() || null;
-  const day = String(formData.get("day") ?? "");
+  const startDay = String(formData.get("start_day") ?? "");
+  const endDay = String(formData.get("end_day") ?? "");
   const startTimeOfDay = String(formData.get("start_time_of_day") ?? "");
   const endTimeOfDay = String(formData.get("end_time_of_day") ?? "");
   const category_id = String(formData.get("category_id") ?? "") || null;
   const assignedToRaw = String(formData.get("assigned_to") ?? "");
   const assigned_to = assignedToRaw || null;
 
-  if (!title || !day || !startTimeOfDay || !endTimeOfDay) {
-    throw new Error("Title, day, start time, and end time are required");
+  if (!title || !startDay || !endDay || !startTimeOfDay || !endTimeOfDay) {
+    throw new Error("Title, start day/time, and end day/time are required");
   }
 
-  const { startIso, endIso } = combineDayAndTime(day, startTimeOfDay, endTimeOfDay);
+  const startIso = combineDayAndTime(startDay, startTimeOfDay);
+  const endIso = combineDayAndTime(endDay, endTimeOfDay);
+
+  if (endIso <= startIso) {
+    throw new Error("End must be after start");
+  }
 
   const { error } = await supabase
     .from("tasks")

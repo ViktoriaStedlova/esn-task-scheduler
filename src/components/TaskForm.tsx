@@ -6,7 +6,6 @@ import { categoryColorClasses } from "@/lib/colors";
 interface Member {
   id: string;
   name: string;
-  isPlaceholder?: boolean;
 }
 
 interface Defaults {
@@ -39,7 +38,8 @@ export default function TaskForm({
 }) {
   const initial = task ?? defaults ?? {};
   const days = getEventDays(eventStartDate, eventEndDate);
-  const defaultDay = task ? format(new Date(task.start_time), "yyyy-MM-dd") : days[0]?.value;
+  const defaultStartDay = task ? format(new Date(task.start_time), "yyyy-MM-dd") : days[0]?.value;
+  const defaultEndDay = task ? format(new Date(task.end_time), "yyyy-MM-dd") : days[0]?.value;
   const defaultStartTime = task ? format(new Date(task.start_time), "HH:mm") : undefined;
   const defaultEndTime = task ? format(new Date(task.end_time), "HH:mm") : undefined;
 
@@ -59,26 +59,25 @@ export default function TaskForm({
         />
       </div>
 
-      <div>
-        <label className="block text-sm font-medium mb-1" htmlFor="day">
-          Day
-        </label>
-        <select
-          id="day"
-          name="day"
-          required
-          defaultValue={defaultDay}
-          className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm bg-white"
-        >
-          {days.map((d) => (
-            <option key={d.value} value={d.value}>
-              {d.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
       <div className="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium mb-1" htmlFor="start_day">
+            Start day
+          </label>
+          <select
+            id="start_day"
+            name="start_day"
+            required
+            defaultValue={defaultStartDay}
+            className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm bg-white"
+          >
+            {days.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+        </div>
         <div>
           <label className="block text-sm font-medium mb-1" htmlFor="start_time_of_day">
             Start time
@@ -92,6 +91,27 @@ export default function TaskForm({
             className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
           />
         </div>
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium mb-1" htmlFor="end_day">
+            End day
+          </label>
+          <select
+            id="end_day"
+            name="end_day"
+            required
+            defaultValue={defaultEndDay}
+            className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm bg-white"
+          >
+            {days.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+        </div>
         <div>
           <label className="block text-sm font-medium mb-1" htmlFor="end_time_of_day">
             End time
@@ -104,9 +124,6 @@ export default function TaskForm({
             defaultValue={defaultEndTime}
             className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
           />
-          <p className="text-xs text-neutral-400 mt-1">
-            Before start time = ends the next day (overnight shift).
-          </p>
         </div>
       </div>
 
@@ -154,9 +171,6 @@ export default function TaskForm({
               <label key={m.id} className="flex items-center gap-2 px-3 py-2 text-sm">
                 <input type="checkbox" name="assigned_to" value={m.id} />
                 {m.name}
-                {m.isPlaceholder && (
-                  <span className="text-xs text-neutral-400">(not registered)</span>
-                )}
               </label>
             ))}
           </div>
@@ -176,7 +190,6 @@ export default function TaskForm({
             {members.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
-                {m.isPlaceholder ? " (not registered)" : ""}
               </option>
             ))}
           </select>

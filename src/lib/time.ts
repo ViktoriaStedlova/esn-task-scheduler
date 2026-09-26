@@ -44,20 +44,7 @@ export function getEventDays(startDate: string, endDate: string): { value: strin
   }));
 }
 
-/**
- * Combines a day ("yyyy-MM-dd") with separate start/end times ("HH:mm") into ISO
- * instants. If the end time is not after the start time, it's treated as rolling
- * into the next day (e.g. a 23:00–02:00 overnight shift).
- */
-export function combineDayAndTime(
-  day: string,
-  startTime: string,
-  endTime: string
-): { startIso: string; endIso: string } {
-  const start = new Date(`${day}T${startTime}:00`);
-  let end = new Date(`${day}T${endTime}:00`);
-  if (end <= start) {
-    end = new Date(end.getTime() + 24 * 60 * 60 * 1000);
-  }
-  return { startIso: start.toISOString(), endIso: end.toISOString() };
+/** Combines a day ("yyyy-MM-dd") and a time ("HH:mm") into an ISO instant. */
+export function combineDayAndTime(day: string, time: string): string {
+  return new Date(`${day}T${time}:00`).toISOString();
 }

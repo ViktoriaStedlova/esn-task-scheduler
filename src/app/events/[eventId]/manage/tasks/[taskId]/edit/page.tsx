@@ -21,18 +21,18 @@ export default async function EditTaskPage({
       supabase.from("tasks").select("*").eq("id", taskId).eq("event_id", eventId).single(),
       supabase
         .from("event_memberships")
-        .select("profiles(id, full_name, email, is_placeholder)")
+        .select("profiles(id, full_name, email)")
         .eq("event_id", eventId),
       supabase.from("task_categories").select("*").eq("event_id", eventId).order("name"),
     ]);
 
   if (!task) notFound();
 
-  type MemberProfile = { id: string; full_name: string; email: string | null; is_placeholder: boolean };
+  type MemberProfile = { id: string; full_name: string; email: string | null };
   const members = (memberships ?? [])
     .map((m) => m.profiles as unknown as MemberProfile | null)
     .filter((p): p is MemberProfile => p !== null)
-    .map((p) => ({ id: p.id, name: p.full_name || p.email || "Unnamed", isPlaceholder: p.is_placeholder }))
+    .map((p) => ({ id: p.id, name: p.full_name || p.email || "Unnamed" }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
