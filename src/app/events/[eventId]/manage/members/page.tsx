@@ -1,6 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireOrganizerAccess } from "@/lib/current-user";
-import { addMemberByEmail, addPlaceholderMember, updateMemberRole } from "@/app/events/actions";
+import {
+  addMemberByEmail,
+  addPlaceholderMember,
+  updateMemberNickname,
+  updateMemberRole,
+} from "@/app/events/actions";
 import RemoveMemberButton from "@/components/RemoveMemberButton";
 import ClaimPlaceholderForm from "@/components/ClaimPlaceholderForm";
 import { displayName } from "@/lib/profile";
@@ -38,6 +43,7 @@ export default async function MembersPage({
         role: m.role,
         profileId: p.id,
         name: displayName(p),
+        nickname: p.nickname,
         email: p.email,
         isPlaceholder: p.is_placeholder,
       };
@@ -50,6 +56,7 @@ export default async function MembersPage({
         role: "organizer" | "volunteer";
         profileId: string;
         name: string;
+        nickname: string | null;
         email: string | null;
         isPlaceholder: boolean;
       } => m !== null
@@ -113,11 +120,25 @@ export default async function MembersPage({
 
       <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
         {members.map((m) => (
-          <li key={m.membershipId} className="flex items-center justify-between gap-3 px-4 py-3">
+          <li key={m.membershipId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <div>
               <p className="font-medium">{m.name}</p>
               <p className="text-sm text-neutral-500">{m.email}</p>
             </div>
+            <form
+              action={updateMemberNickname.bind(null, eventId, m.profileId)}
+              className="flex items-center gap-2"
+            >
+              <input
+                name="nickname"
+                defaultValue={m.nickname ?? ""}
+                placeholder="Nickname"
+                className="w-32 rounded-md border border-neutral-300 px-2 py-1.5 text-sm"
+              />
+              <button type="submit" className="text-sm text-esn-blue hover:underline">
+                Save
+              </button>
+            </form>
             <div className="flex items-center gap-3 text-sm shrink-0">
               <form action={updateMemberRole.bind(null, eventId, m.membershipId, m.role === "organizer" ? "volunteer" : "organizer")}>
                 <button type="submit" className="text-esn-blue hover:underline">

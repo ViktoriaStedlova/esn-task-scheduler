@@ -53,6 +53,12 @@ export default function Timeline({
     return map;
   }, [categories]);
 
+  const memberNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of members) map.set(m.id, m.name);
+    return map;
+  }, [members]);
+
   const days = useMemo(() => getEventDays(eventStartDate, eventEndDate), [eventStartDate, eventEndDate]);
 
   const [selectedDay, setSelectedDay] = useState(() => {
@@ -313,7 +319,7 @@ export default function Timeline({
                           <span
                             className={`inline-block mt-0.5 max-w-full truncate rounded ${classes.chip} text-white text-[10px] leading-tight px-1 py-0.5`}
                           >
-                            {member.name}
+                            {task.assigneeIds.map((id) => memberNameById.get(id) ?? "?").join(", ")}
                           </span>
                         </div>
                       );

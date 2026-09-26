@@ -391,6 +391,20 @@ export async function updateMemberRole(
   revalidatePath(`/events/${eventId}/manage/members`);
 }
 
+export async function updateMemberNickname(eventId: string, profileId: string, formData: FormData) {
+  const { supabase } = await requireOrganizer(eventId);
+
+  const nickname = String(formData.get("nickname") ?? "").trim() || null;
+
+  const { error } = await supabase.from("profiles").update({ nickname }).eq("id", profileId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/events/${eventId}/manage/members`);
+  revalidatePath(`/events/${eventId}/calendar`);
+  revalidatePath(`/events/${eventId}/my-tasks`);
+}
+
 export async function addPlaceholderMember(eventId: string, formData: FormData) {
   const { supabase } = await requireOrganizer(eventId);
 

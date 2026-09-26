@@ -306,6 +306,32 @@ create policy "profiles_update_self"
   using (id = auth.uid())
   with check (id = auth.uid());
 
+-- Nicknames are organizer-managed (Manage -> Members), not self-service: an
+-- organizer can update the profile of anyone who shares an event with them where
+-- they organize.
+create policy "profiles_update_by_event_organizer"
+  on public.profiles for update
+  using (
+    exists (
+      select 1
+      from public.event_memberships target
+      join public.event_memberships mine on mine.event_id = target.event_id
+      where target.profile_id = public.profiles.id
+        and mine.profile_id = auth.uid()
+        and mine.role = 'organizer'
+    )
+  )
+  with check (
+    exists (
+      select 1
+      from public.event_memberships target
+      join public.event_memberships mine on mine.event_id = target.event_id
+      where target.profile_id = public.profiles.id
+        and mine.profile_id = auth.uid()
+        and mine.role = 'organizer'
+    )
+  );
+
 -- Any signed-in user can create a placeholder profile (a name with no auth account
 -- yet); this policy cannot be used to create or impersonate a real profile since
 -- is_placeholder must be true.

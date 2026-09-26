@@ -25,12 +25,7 @@ export default async function EventsPage() {
     <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-8 space-y-10">
       <header>
         <h1 className="text-xl font-semibold">Your events</h1>
-        <p className="text-sm text-neutral-600 mt-1">
-          Signed in as {displayName(profile)} ·{" "}
-          <Link href="/account" className="text-esn-blue hover:underline">
-            Edit profile
-          </Link>
-        </p>
+        <p className="text-sm text-neutral-600 mt-1">Signed in as {displayName(profile)}</p>
       </header>
 
       {events.length > 0 ? (
