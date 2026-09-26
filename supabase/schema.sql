@@ -10,10 +10,15 @@ create extension if not exists "pgcrypto";
 -- Tables
 -- ============================================================================
 
+-- id is not FK-linked to auth.users: real accounts get id = auth.users.id via the
+-- trigger below, but organizers can also create "placeholder" profiles (a name only,
+-- no auth account yet) to build out a schedule before volunteers have registered.
+-- Once a placeholder's real owner joins, claim_placeholder_member() merges them.
 create table public.profiles (
-  id uuid primary key references auth.users (id) on delete cascade,
+  id uuid primary key default gen_random_uuid(),
   full_name text not null default '',
-  email text not null,
+  email text,
+  is_placeholder boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -194,6 +199,60 @@ $$;
 
 grant execute on function public.join_event_by_access_code(text) to authenticated;
 
+-- Merges a placeholder profile into a real, already-joined member of the same event:
+-- reassigns the placeholder's tasks to the target profile, drops the placeholder's
+-- membership, and removes the placeholder profile if it's not used anywhere else.
+create function public.claim_placeholder_member(
+  p_event_id uuid,
+  p_placeholder_id uuid,
+  p_target_profile_id uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_event_organizer(p_event_id) then
+    raise exception 'Forbidden: organizer role required';
+  end if;
+
+  if not exists (
+    select 1 from public.profiles where id = p_placeholder_id and is_placeholder
+  ) then
+    raise exception 'Not a placeholder profile';
+  end if;
+
+  if not exists (
+    select 1 from public.event_memberships
+    where event_id = p_event_id and profile_id = p_placeholder_id
+  ) then
+    raise exception 'Placeholder is not a member of this event';
+  end if;
+
+  if not exists (
+    select 1 from public.event_memberships
+    where event_id = p_event_id and profile_id = p_target_profile_id
+  ) then
+    raise exception 'Target user is not a member of this event';
+  end if;
+
+  update public.tasks set assigned_to = p_target_profile_id
+    where event_id = p_event_id and assigned_to = p_placeholder_id;
+
+  delete from public.event_memberships
+    where event_id = p_event_id and profile_id = p_placeholder_id;
+
+  if not exists (
+    select 1 from public.event_memberships where profile_id = p_placeholder_id
+  ) then
+    delete from public.profiles where id = p_placeholder_id;
+  end if;
+end;
+$$;
+
+grant execute on function public.claim_placeholder_member(uuid, uuid, uuid) to authenticated;
+
 -- ============================================================================
 -- Row Level Security
 -- ============================================================================
@@ -223,6 +282,13 @@ create policy "profiles_update_self"
   on public.profiles for update
   using (id = auth.uid())
   with check (id = auth.uid());
+
+-- Any signed-in user can create a placeholder profile (a name with no auth account
+-- yet); this policy cannot be used to create or impersonate a real profile since
+-- is_placeholder must be true.
+create policy "profiles_insert_placeholder"
+  on public.profiles for insert
+  with check (is_placeholder = true);
 
 -- events: visible to members; creatable by any signed-in user; editable by organizers.
 -- The creator can also see the event before their organizer membership row exists yet

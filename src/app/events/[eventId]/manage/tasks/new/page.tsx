@@ -16,19 +16,22 @@ export default async function NewTaskPage({
   await requireOrganizerAccess(eventId);
   const supabase = await createClient();
 
-  const [{ data: memberships }, { data: categories }, { data: templates }] = await Promise.all([
-    supabase
-      .from("event_memberships")
-      .select("profiles(id, full_name, email)")
-      .eq("event_id", eventId),
-    supabase.from("task_categories").select("*").eq("event_id", eventId).order("name"),
-    supabase.from("task_templates").select("*").eq("event_id", eventId).order("title"),
-  ]);
+  const [{ data: event }, { data: memberships }, { data: categories }, { data: templates }] =
+    await Promise.all([
+      supabase.from("events").select("start_date, end_date").eq("id", eventId).single(),
+      supabase
+        .from("event_memberships")
+        .select("profiles(id, full_name, email, is_placeholder)")
+        .eq("event_id", eventId),
+      supabase.from("task_categories").select("*").eq("event_id", eventId).order("name"),
+      supabase.from("task_templates").select("*").eq("event_id", eventId).order("title"),
+    ]);
 
+  type MemberProfile = { id: string; full_name: string; email: string | null; is_placeholder: boolean };
   const members = (memberships ?? [])
-    .map((m) => m.profiles as unknown as { id: string; full_name: string; email: string } | null)
-    .filter((p): p is { id: string; full_name: string; email: string } => p !== null)
-    .map((p) => ({ id: p.id, name: p.full_name || p.email }))
+    .map((m) => m.profiles as unknown as MemberProfile | null)
+    .filter((p): p is MemberProfile => p !== null)
+    .map((p) => ({ id: p.id, name: p.full_name || p.email || "Unnamed", isPlaceholder: p.is_placeholder }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const selectedTemplate = templateId
@@ -44,6 +47,8 @@ export default async function NewTaskPage({
         action={createTask.bind(null, eventId)}
         members={members}
         categories={categories ?? []}
+        eventStartDate={event?.start_date ?? ""}
+        eventEndDate={event?.end_date ?? ""}
         defaults={
           selectedTemplate
             ? {

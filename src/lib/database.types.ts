@@ -18,19 +18,22 @@ export interface Database {
         Row: {
           id: string;
           full_name: string;
-          email: string;
+          email: string | null;
+          is_placeholder: boolean;
           created_at: string;
         };
         Insert: {
-          id: string;
-          email: string;
+          id?: string;
+          email?: string | null;
           full_name?: string;
+          is_placeholder?: boolean;
           created_at?: string;
         };
         Update: Partial<{
           id: string;
           full_name: string;
-          email: string;
+          email: string | null;
+          is_placeholder: boolean;
           created_at: string;
         }>;
         Relationships: [];
@@ -268,6 +271,14 @@ export interface Database {
       is_event_member: {
         Args: { p_event_id: string };
         Returns: boolean;
+      };
+      claim_placeholder_member: {
+        Args: {
+          p_event_id: string;
+          p_placeholder_id: string;
+          p_target_profile_id: string;
+        };
+        Returns: undefined;
       };
     };
     Enums: Record<string, never>;

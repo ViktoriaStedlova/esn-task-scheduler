@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateAccessCode } from "@/lib/access-code";
 import { requireProfile } from "@/lib/current-user";
+import { combineDayAndTime } from "@/lib/time";
 import type { Database } from "@/lib/database.types";
 
 type TaskInsert = Database["public"]["Tables"]["tasks"]["Insert"];
@@ -86,22 +87,25 @@ export async function createTask(eventId: string, formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim() || null;
   const location = String(formData.get("location") ?? "").trim() || null;
-  const start_time = String(formData.get("start_time") ?? "");
-  const end_time = String(formData.get("end_time") ?? "");
+  const day = String(formData.get("day") ?? "");
+  const startTimeOfDay = String(formData.get("start_time_of_day") ?? "");
+  const endTimeOfDay = String(formData.get("end_time_of_day") ?? "");
   const category_id = String(formData.get("category_id") ?? "") || null;
   const assignees = formData.getAll("assigned_to").map(String).filter(Boolean);
 
-  if (!title || !start_time || !end_time) {
-    throw new Error("Title, start time, and end time are required");
+  if (!title || !day || !startTimeOfDay || !endTimeOfDay) {
+    throw new Error("Title, day, start time, and end time are required");
   }
+
+  const { startIso, endIso } = combineDayAndTime(day, startTimeOfDay, endTimeOfDay);
 
   const base = {
     event_id: eventId,
     title,
     description,
     location,
-    start_time: new Date(start_time).toISOString(),
-    end_time: new Date(end_time).toISOString(),
+    start_time: startIso,
+    end_time: endIso,
     category_id,
     created_by: profile.id,
   };
@@ -127,15 +131,18 @@ export async function updateTask(taskId: string, eventId: string, formData: Form
   const title = String(formData.get("title") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim() || null;
   const location = String(formData.get("location") ?? "").trim() || null;
-  const start_time = String(formData.get("start_time") ?? "");
-  const end_time = String(formData.get("end_time") ?? "");
+  const day = String(formData.get("day") ?? "");
+  const startTimeOfDay = String(formData.get("start_time_of_day") ?? "");
+  const endTimeOfDay = String(formData.get("end_time_of_day") ?? "");
   const category_id = String(formData.get("category_id") ?? "") || null;
   const assignedToRaw = String(formData.get("assigned_to") ?? "");
   const assigned_to = assignedToRaw || null;
 
-  if (!title || !start_time || !end_time) {
-    throw new Error("Title, start time, and end time are required");
+  if (!title || !day || !startTimeOfDay || !endTimeOfDay) {
+    throw new Error("Title, day, start time, and end time are required");
   }
+
+  const { startIso, endIso } = combineDayAndTime(day, startTimeOfDay, endTimeOfDay);
 
   const { error } = await supabase
     .from("tasks")
@@ -143,8 +150,8 @@ export async function updateTask(taskId: string, eventId: string, formData: Form
       title,
       description,
       location,
-      start_time: new Date(start_time).toISOString(),
-      end_time: new Date(end_time).toISOString(),
+      start_time: startIso,
+      end_time: endIso,
       assigned_to,
       category_id,
     })
@@ -156,6 +163,42 @@ export async function updateTask(taskId: string, eventId: string, formData: Form
   revalidatePath(`/events/${eventId}/calendar`);
   revalidatePath(`/events/${eventId}/manage`);
   redirect(`/events/${eventId}/manage`);
+}
+
+export async function duplicateTask(eventId: string, taskId: string): Promise<string> {
+  const { supabase } = await requireOrganizer(eventId);
+
+  const { data: original, error: fetchError } = await supabase
+    .from("tasks")
+    .select("*")
+    .eq("id", taskId)
+    .eq("event_id", eventId)
+    .single();
+
+  if (fetchError) throw new Error(fetchError.message);
+
+  const { data: copy, error } = await supabase
+    .from("tasks")
+    .insert({
+      event_id: eventId,
+      title: original.title,
+      description: original.description,
+      location: original.location,
+      start_time: original.start_time,
+      end_time: original.end_time,
+      assigned_to: original.assigned_to,
+      category_id: original.category_id,
+      created_by: original.created_by,
+    })
+    .select("id")
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/events/${eventId}/calendar`);
+  revalidatePath(`/events/${eventId}/manage`);
+
+  return copy.id;
 }
 
 export async function createCategory(eventId: string, formData: FormData) {
@@ -308,6 +351,52 @@ export async function updateMemberRole(
   if (error) throw new Error(error.message);
 
   revalidatePath(`/events/${eventId}/manage/members`);
+}
+
+export async function addPlaceholderMember(eventId: string, formData: FormData) {
+  const { supabase } = await requireOrganizer(eventId);
+
+  const name = String(formData.get("name") ?? "").trim();
+  if (!name) throw new Error("Name is required");
+
+  // Generated client-side so we can insert the membership right after without
+  // needing to read the profile back (a fresh placeholder isn't visible under its
+  // own SELECT policy until the membership row below exists).
+  const placeholderId = crypto.randomUUID();
+
+  const { error: profileError } = await supabase
+    .from("profiles")
+    .insert({ id: placeholderId, full_name: name, is_placeholder: true, email: null });
+
+  if (profileError) throw new Error(profileError.message);
+
+  const { error: membershipError } = await supabase
+    .from("event_memberships")
+    .insert({ event_id: eventId, profile_id: placeholderId, role: "volunteer" });
+
+  if (membershipError) throw new Error(membershipError.message);
+
+  revalidatePath(`/events/${eventId}/manage/members`);
+}
+
+export async function claimPlaceholder(
+  eventId: string,
+  placeholderId: string,
+  targetProfileId: string
+) {
+  const { supabase } = await requireOrganizer(eventId);
+
+  const { error } = await supabase.rpc("claim_placeholder_member", {
+    p_event_id: eventId,
+    p_placeholder_id: placeholderId,
+    p_target_profile_id: targetProfileId,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/events/${eventId}/manage/members`);
+  revalidatePath(`/events/${eventId}/calendar`);
+  revalidatePath(`/events/${eventId}/my-tasks`);
 }
 
 export async function removeMember(eventId: string, membershipId: string) {

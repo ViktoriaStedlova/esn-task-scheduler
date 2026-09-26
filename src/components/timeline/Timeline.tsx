@@ -1,18 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { eachDayOfInterval, format, parseISO } from "date-fns";
+import { useRouter } from "next/navigation";
+import { format } from "date-fns";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { formatTime } from "@/lib/time";
+import { formatTime, getEventDays } from "@/lib/time";
 import { categoryColorClasses } from "@/lib/colors";
+import { duplicateTask } from "@/app/events/actions";
 import type { Task, TaskCategory } from "@/lib/database.types";
 
 interface Member {
   id: string;
   name: string;
   role: string;
+  isPlaceholder?: boolean;
 }
 
 const PX_PER_MIN = 1;
@@ -44,6 +46,7 @@ export default function Timeline({
   categories: TaskCategory[];
   isOrganizer: boolean;
 }) {
+  const router = useRouter();
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const categoryById = useMemo(() => {
     const map = new Map<string, TaskCategory>();
@@ -51,15 +54,12 @@ export default function Timeline({
     return map;
   }, [categories]);
 
-  const days = useMemo(
-    () => eachDayOfInterval({ start: parseISO(eventStartDate), end: parseISO(eventEndDate) }),
-    [eventStartDate, eventEndDate]
-  );
+  const days = useMemo(() => getEventDays(eventStartDate, eventEndDate), [eventStartDate, eventEndDate]);
 
   const [selectedDay, setSelectedDay] = useState(() => {
     const today = format(new Date(), "yyyy-MM-dd");
-    const withinEvent = days.some((d) => format(d, "yyyy-MM-dd") === today);
-    return withinEvent ? today : format(days[0] ?? new Date(), "yyyy-MM-dd");
+    const withinEvent = days.some((d) => d.value === today);
+    return withinEvent ? today : days[0]?.value ?? today;
   });
   const [rangeStart, setRangeStart] = useState("00:00");
   const [rangeEnd, setRangeEnd] = useState("23:59");
@@ -123,14 +123,11 @@ export default function Timeline({
             onChange={(e) => setSelectedDay(e.target.value)}
             className="rounded border border-neutral-300 px-2 py-1"
           >
-            {days.map((d) => {
-              const value = format(d, "yyyy-MM-dd");
-              return (
-                <option key={value} value={value}>
-                  {format(d, "EEE d MMM")}
-                </option>
-              );
-            })}
+            {days.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
+            ))}
           </select>
         </label>
         <label className="flex items-center gap-1.5">
@@ -232,8 +229,11 @@ export default function Timeline({
               const memberTasks = visibleTasks.filter((t) => t.assigned_to === member.id);
               return (
                 <div key={member.id} className="w-40 shrink-0 border-r border-neutral-100">
-                  <div className="h-10 border-b border-neutral-200 flex items-center justify-center px-2 text-xs font-medium text-center truncate bg-white">
-                    {member.name}
+                  <div className="h-10 border-b border-neutral-200 flex flex-col items-center justify-center px-2 text-center bg-white">
+                    <span className="text-xs font-medium truncate w-full">{member.name}</span>
+                    {member.isPlaceholder && (
+                      <span className="text-[10px] text-neutral-400 truncate w-full">not registered</span>
+                    )}
                   </div>
                   <div className="relative" style={{ height: totalMinutes * PX_PER_MIN }}>
                     {hourMarks.map((m) => (
@@ -251,24 +251,47 @@ export default function Timeline({
                       const classes = categoryColorClasses(
                         task.category_id ? categoryById.get(task.category_id)?.color : undefined
                       );
-                      const block = (
+                      const editHref = `/events/${eventId}/manage/tasks/${task.id}/edit`;
+                      return (
                         <div
-                          className={`absolute left-0.5 right-0.5 rounded-md ${classes.bg} border ${classes.border} ${classes.text} text-[11px] px-1.5 py-1 overflow-hidden hover:brightness-95 transition-[filter]`}
+                          key={task.id}
+                          role={isOrganizer ? "button" : undefined}
+                          tabIndex={isOrganizer ? 0 : undefined}
+                          onClick={isOrganizer ? () => router.push(editHref) : undefined}
+                          onKeyDown={
+                            isOrganizer
+                              ? (e) => {
+                                  if (e.key === "Enter") router.push(editHref);
+                                }
+                              : undefined
+                          }
+                          className={`absolute left-0.5 right-0.5 rounded-md ${classes.bg} border ${classes.border} ${classes.text} text-[11px] px-1.5 py-1 overflow-hidden hover:brightness-95 transition-[filter] ${
+                            isOrganizer ? "cursor-pointer" : ""
+                          }`}
                           style={{ top, height }}
                         >
-                          <p className="font-medium truncate">{task.title}</p>
+                          {isOrganizer && (
+                            <button
+                              type="button"
+                              title="Duplicate task"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                duplicateTask(eventId, task.id).then((newId) => {
+                                  router.push(`/events/${eventId}/manage/tasks/${newId}/edit`);
+                                });
+                              }}
+                              className="absolute top-0.5 right-0.5 h-4 w-4 flex items-center justify-center rounded bg-white/70 text-[10px] leading-none hover:bg-white"
+                            >
+                              ⧉
+                            </button>
+                          )}
+                          <p className="font-medium truncate pr-4">{task.title}</p>
                           <p className="truncate opacity-80">
                             {formatTime(task.start_time)}–{formatTime(task.end_time)}
                             {task.location ? ` · ${task.location}` : ""}
                           </p>
+                          <p className="truncate opacity-70">{member.name}</p>
                         </div>
-                      );
-                      return isOrganizer ? (
-                        <Link key={task.id} href={`/events/${eventId}/manage/tasks/${task.id}/edit`}>
-                          {block}
-                        </Link>
-                      ) : (
-                        <div key={task.id}>{block}</div>
                       );
                     })}
                   </div>

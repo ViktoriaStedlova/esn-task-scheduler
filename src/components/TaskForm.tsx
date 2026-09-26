@@ -1,10 +1,12 @@
 import { format } from "date-fns";
+import { getEventDays } from "@/lib/time";
 import type { Task, TaskCategory } from "@/lib/database.types";
 import { categoryColorClasses } from "@/lib/colors";
 
 interface Member {
   id: string;
   name: string;
+  isPlaceholder?: boolean;
 }
 
 interface Defaults {
@@ -14,14 +16,12 @@ interface Defaults {
   category_id?: string | null;
 }
 
-function toLocalInputValue(iso: string): string {
-  return format(new Date(iso), "yyyy-MM-dd'T'HH:mm");
-}
-
 export default function TaskForm({
   action,
   members,
   categories,
+  eventStartDate,
+  eventEndDate,
   task,
   defaults,
   allowMultipleAssignees = false,
@@ -30,12 +30,18 @@ export default function TaskForm({
   action: (formData: FormData) => void;
   members: Member[];
   categories: TaskCategory[];
+  eventStartDate: string;
+  eventEndDate: string;
   task?: Task;
   defaults?: Defaults;
   allowMultipleAssignees?: boolean;
   submitLabel: string;
 }) {
   const initial = task ?? defaults ?? {};
+  const days = getEventDays(eventStartDate, eventEndDate);
+  const defaultDay = task ? format(new Date(task.start_time), "yyyy-MM-dd") : days[0]?.value;
+  const defaultStartTime = task ? format(new Date(task.start_time), "HH:mm") : undefined;
+  const defaultEndTime = task ? format(new Date(task.end_time), "HH:mm") : undefined;
 
   return (
     <form action={action} className="space-y-4">
@@ -53,32 +59,54 @@ export default function TaskForm({
         />
       </div>
 
+      <div>
+        <label className="block text-sm font-medium mb-1" htmlFor="day">
+          Day
+        </label>
+        <select
+          id="day"
+          name="day"
+          required
+          defaultValue={defaultDay}
+          className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm bg-white"
+        >
+          {days.map((d) => (
+            <option key={d.value} value={d.value}>
+              {d.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium mb-1" htmlFor="start_time">
-            Start
+          <label className="block text-sm font-medium mb-1" htmlFor="start_time_of_day">
+            Start time
           </label>
           <input
-            id="start_time"
-            name="start_time"
-            type="datetime-local"
+            id="start_time_of_day"
+            name="start_time_of_day"
+            type="time"
             required
-            defaultValue={task ? toLocalInputValue(task.start_time) : undefined}
+            defaultValue={defaultStartTime}
             className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1" htmlFor="end_time">
-            End
+          <label className="block text-sm font-medium mb-1" htmlFor="end_time_of_day">
+            End time
           </label>
           <input
-            id="end_time"
-            name="end_time"
-            type="datetime-local"
+            id="end_time_of_day"
+            name="end_time_of_day"
+            type="time"
             required
-            defaultValue={task ? toLocalInputValue(task.end_time) : undefined}
+            defaultValue={defaultEndTime}
             className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
           />
+          <p className="text-xs text-neutral-400 mt-1">
+            Before start time = ends the next day (overnight shift).
+          </p>
         </div>
       </div>
 
@@ -126,6 +154,9 @@ export default function TaskForm({
               <label key={m.id} className="flex items-center gap-2 px-3 py-2 text-sm">
                 <input type="checkbox" name="assigned_to" value={m.id} />
                 {m.name}
+                {m.isPlaceholder && (
+                  <span className="text-xs text-neutral-400">(not registered)</span>
+                )}
               </label>
             ))}
           </div>
@@ -145,6 +176,7 @@ export default function TaskForm({
             {members.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
+                {m.isPlaceholder ? " (not registered)" : ""}
               </option>
             ))}
           </select>

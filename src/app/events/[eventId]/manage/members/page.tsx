@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireOrganizerAccess } from "@/lib/current-user";
-import { addMemberByEmail, updateMemberRole } from "@/app/events/actions";
+import { addMemberByEmail, addPlaceholderMember, updateMemberRole } from "@/app/events/actions";
 import RemoveMemberButton from "@/components/RemoveMemberButton";
+import ClaimPlaceholderForm from "@/components/ClaimPlaceholderForm";
 
 export default async function MembersPage({
   params,
@@ -16,18 +17,40 @@ export default async function MembersPage({
     supabase.from("events").select("access_code").eq("id", eventId).single(),
     supabase
       .from("event_memberships")
-      .select("id, role, profiles(id, full_name, email)")
+      .select("id, role, profiles(id, full_name, email, is_placeholder)")
       .eq("event_id", eventId),
   ]);
 
-  const members = (memberships ?? [])
+  type MemberProfile = { id: string; full_name: string; email: string | null; is_placeholder: boolean };
+  const allMembers = (memberships ?? [])
     .map((m) => {
-      const p = m.profiles as unknown as { id: string; full_name: string; email: string } | null;
+      const p = m.profiles as unknown as MemberProfile | null;
       if (!p) return null;
-      return { membershipId: m.id, role: m.role, name: p.full_name || p.email, email: p.email };
+      return {
+        membershipId: m.id,
+        role: m.role,
+        profileId: p.id,
+        name: p.full_name || p.email || "Unnamed",
+        email: p.email,
+        isPlaceholder: p.is_placeholder,
+      };
     })
-    .filter((m): m is { membershipId: string; role: "organizer" | "volunteer"; name: string; email: string } => m !== null)
+    .filter(
+      (
+        m
+      ): m is {
+        membershipId: string;
+        role: "organizer" | "volunteer";
+        profileId: string;
+        name: string;
+        email: string | null;
+        isPlaceholder: boolean;
+      } => m !== null
+    )
     .sort((a, b) => a.name.localeCompare(b.name));
+
+  const members = allMembers.filter((m) => !m.isPlaceholder);
+  const placeholders = allMembers.filter((m) => m.isPlaceholder);
 
   return (
     <main className="flex-1 max-w-2xl mx-auto w-full px-4 py-6 space-y-8">
@@ -61,6 +84,26 @@ export default async function MembersPage({
         </form>
       </div>
 
+      <div className="rounded-lg border border-neutral-200 p-4 space-y-3">
+        <h3 className="font-medium text-sm">Add a placeholder person</h3>
+        <p className="text-xs text-neutral-500">
+          Don&apos;t have this volunteer&apos;s email yet? Add them by name (a nickname is
+          fine) so you can build out the schedule now, then link them to a real account
+          once they register and join.
+        </p>
+        <form action={addPlaceholderMember.bind(null, eventId)} className="flex flex-wrap gap-2">
+          <input
+            name="name"
+            required
+            placeholder="e.g. Zaki"
+            className="flex-1 min-w-[200px] rounded-md border border-neutral-300 px-3 py-2 text-sm"
+          />
+          <button type="submit" className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-50">
+            Add
+          </button>
+        </form>
+      </div>
+
       <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
         {members.map((m) => (
           <li key={m.membershipId} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -78,7 +121,33 @@ export default async function MembersPage({
             </div>
           </li>
         ))}
+        {members.length === 0 && (
+          <li className="px-4 py-6 text-sm text-neutral-500 text-center">No registered members yet.</li>
+        )}
       </ul>
+
+      {placeholders.length > 0 && (
+        <div>
+          <h3 className="font-medium text-sm text-neutral-500 mb-2">
+            Not yet registered ({placeholders.length})
+          </h3>
+          <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
+            {placeholders.map((p) => (
+              <li key={p.membershipId} className="flex items-center justify-between gap-3 px-4 py-3">
+                <p className="font-medium">{p.name}</p>
+                <div className="flex items-center gap-3 text-sm shrink-0">
+                  <ClaimPlaceholderForm
+                    eventId={eventId}
+                    placeholderId={p.profileId}
+                    registeredMembers={members.map((m) => ({ id: m.profileId, name: m.name }))}
+                  />
+                  <RemoveMemberButton eventId={eventId} membershipId={p.membershipId} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </main>
   );
 }
