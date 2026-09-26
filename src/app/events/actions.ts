@@ -62,6 +62,17 @@ export async function createEvent(formData: FormData) {
   redirect(`/events/${event.id}/calendar`);
 }
 
+export async function deleteEvent(eventId: string) {
+  const { supabase } = await requireOrganizer(eventId);
+
+  const { error } = await supabase.from("events").delete().eq("id", eventId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/events");
+  redirect("/events");
+}
+
 export async function joinEventByCode(formData: FormData) {
   await requireProfile();
   const supabase = await createClient();

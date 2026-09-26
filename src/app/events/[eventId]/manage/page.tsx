@@ -9,6 +9,7 @@ type ManageTask = TaskWithAssignees & {
   task_categories: Pick<TaskCategory, "id" | "name" | "color"> | null;
 };
 import DeleteTaskButton from "@/components/DeleteTaskButton";
+import DeleteEventButton from "@/components/DeleteEventButton";
 import { CategoryDot } from "@/components/TaskForm";
 import { displayName } from "@/lib/profile";
 
@@ -21,7 +22,8 @@ export default async function ManagePage({
   await requireOrganizerAccess(eventId);
   const supabase = await createClient();
 
-  const [{ data: rawTasks }, { data: memberships }] = await Promise.all([
+  const [{ data: event }, { data: rawTasks }, { data: memberships }] = await Promise.all([
+    supabase.from("events").select("name").eq("id", eventId).single(),
     supabase
       .from("tasks")
       .select("*, task_categories(id, name, color), task_assignees(profile_id)")
@@ -164,6 +166,11 @@ export default async function ManagePage({
             <li className="px-4 py-6 text-sm text-neutral-500 text-center">No tasks yet.</li>
           )}
         </ul>
+      </div>
+
+      <div className="rounded-lg border border-red-200 p-4">
+        <h3 className="font-medium text-sm text-red-900 mb-2">Danger zone</h3>
+        <DeleteEventButton eventId={eventId} eventName={event?.name ?? ""} />
       </div>
     </main>
   );

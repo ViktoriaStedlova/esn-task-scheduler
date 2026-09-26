@@ -330,6 +330,11 @@ create policy "events_update_organizers"
   using (public.is_event_organizer(id))
   with check (public.is_event_organizer(id));
 
+-- Deleting an event cascades to its memberships, tasks, categories, and templates.
+create policy "events_delete_organizers"
+  on public.events for delete
+  using (public.is_event_organizer(id));
+
 -- event_memberships: members can see their event's roster; organizers manage it;
 -- the event creator may bootstrap their own first (organizer) membership row.
 create policy "memberships_select_event_peers"
