@@ -14,9 +14,9 @@ export default async function MyTasksPage({
   const [{ data: tasks }, { data: categories }] = await Promise.all([
     supabase
       .from("tasks")
-      .select("*")
+      .select("*, task_assignees!inner(profile_id)")
       .eq("event_id", eventId)
-      .eq("assigned_to", profile.id)
+      .eq("task_assignees.profile_id", profile.id)
       .is("deleted_at", null)
       .order("start_time", { ascending: true }),
     supabase.from("task_categories").select("*").eq("event_id", eventId),

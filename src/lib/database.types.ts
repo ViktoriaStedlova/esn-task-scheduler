@@ -122,7 +122,6 @@ export interface Database {
           location: string | null;
           start_time: string;
           end_time: string;
-          assigned_to: string | null;
           category_id: string | null;
           created_by: string | null;
           deleted_at: string | null;
@@ -137,7 +136,6 @@ export interface Database {
           location?: string | null;
           start_time: string;
           end_time: string;
-          assigned_to?: string | null;
           category_id?: string | null;
           created_by?: string | null;
           deleted_at?: string | null;
@@ -152,7 +150,6 @@ export interface Database {
           location: string | null;
           start_time: string;
           end_time: string;
-          assigned_to: string | null;
           category_id: string | null;
           created_by: string | null;
           deleted_at: string | null;
@@ -168,17 +165,40 @@ export interface Database {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "tasks_assigned_to_fkey";
-            columns: ["assigned_to"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
             foreignKeyName: "tasks_category_id_fkey";
             columns: ["category_id"];
             isOneToOne: false;
             referencedRelation: "task_categories";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      task_assignees: {
+        Row: {
+          task_id: string;
+          profile_id: string;
+        };
+        Insert: {
+          task_id: string;
+          profile_id: string;
+        };
+        Update: Partial<{
+          task_id: string;
+          profile_id: string;
+        }>;
+        Relationships: [
+          {
+            foreignKeyName: "task_assignees_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_assignees_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           }
         ];
@@ -293,5 +313,8 @@ export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type EventRow = Database["public"]["Tables"]["events"]["Row"];
 export type EventMembership = Database["public"]["Tables"]["event_memberships"]["Row"];
 export type Task = Database["public"]["Tables"]["tasks"]["Row"];
+export type TaskAssignee = Database["public"]["Tables"]["task_assignees"]["Row"];
+/** A task with its assignee profile ids resolved (not a raw DB row). */
+export type TaskWithAssignees = Task & { assigneeIds: string[] };
 export type TaskCategory = Database["public"]["Tables"]["task_categories"]["Row"];
 export type TaskTemplate = Database["public"]["Tables"]["task_templates"]["Row"];

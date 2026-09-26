@@ -110,11 +110,14 @@ plan). Two things mitigate this at this app's scale (~50 people/event):
 ## Data model
 
 - `events` — one row per event, joined via a short `access_code`.
-- `profiles` — one row per signed-in person (auto-created on first sign-in).
+- `profiles` — one row per person: a real signed-up account, or an organizer-created
+  "placeholder" (`is_placeholder`) with just a name, usable before that volunteer
+  registers. `nickname` overrides `full_name` everywhere in the UI when set.
 - `event_memberships` — links a profile to an event with a role (`organizer` or
   `volunteer`).
-- `tasks` — a shift: title, description, location, start/end time, optional assignee,
+- `tasks` — a shift: title, description, location, start/end time, optional category,
   soft-deletable via `deleted_at`.
+- `task_assignees` — join table; a task can have zero, one, or several assignees.
 
 Row Level Security enforces: any event member can read that event's non-deleted tasks;
 only organizers can create, edit, (soft-)delete, or restore tasks, or manage membership.

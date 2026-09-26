@@ -5,7 +5,7 @@ import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { formatTaskRange, isNowWithin, isToday } from "@/lib/time";
 import { categoryColorClasses } from "@/lib/colors";
-import type { Task, TaskCategory } from "@/lib/database.types";
+import type { Task, TaskAssignee, TaskCategory } from "@/lib/database.types";
 
 export default function MyTasksList({
   eventId,
@@ -33,19 +33,44 @@ export default function MyTasksList({
         "postgres_changes",
         { event: "*", schema: "public", table: "tasks", filter: `event_id=eq.${eventId}` },
         (payload: RealtimePostgresChangesPayload<Task>) => {
+          // Only ever updates/removes a task already in my list — whether a task
+          // becomes newly *mine* is decided by the task_assignees subscription below.
           setTasks((prev) => {
             if (payload.eventType === "DELETE") {
               const oldId = (payload.old as Partial<Task>).id;
               return prev.filter((t) => t.id !== oldId);
             }
             const row = payload.new as Task;
-            const stillMine = row.assigned_to === profileId && !row.deleted_at;
-            const exists = prev.some((t) => t.id === row.id);
-
-            if (!stillMine) return prev.filter((t) => t.id !== row.id);
-            if (exists) return prev.map((t) => (t.id === row.id ? row : t));
-            return [...prev, row];
+            if (row.deleted_at) return prev.filter((t) => t.id !== row.id);
+            return prev.map((t) => (t.id === row.id ? row : t));
           });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "task_assignees",
+          filter: `profile_id=eq.${profileId}`,
+        },
+        (payload: RealtimePostgresChangesPayload<TaskAssignee>) => {
+          if (payload.eventType === "INSERT") {
+            const { task_id } = payload.new as TaskAssignee;
+            supabase
+              .from("tasks")
+              .select("*")
+              .eq("id", task_id)
+              .is("deleted_at", null)
+              .single()
+              .then(({ data }) => {
+                if (!data) return;
+                setTasks((prev) => (prev.some((t) => t.id === data.id) ? prev : [...prev, data]));
+              });
+          } else if (payload.eventType === "DELETE") {
+            const { task_id } = payload.old as TaskAssignee;
+            setTasks((prev) => prev.filter((t) => t.id !== task_id));
+          }
         }
       )
       .subscribe();

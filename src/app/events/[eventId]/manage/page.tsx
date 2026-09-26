@@ -3,7 +3,11 @@ import { createClient } from "@/lib/supabase/server";
 import { requireOrganizerAccess } from "@/lib/current-user";
 import { formatTaskRange } from "@/lib/time";
 import { tasksOverlap } from "@/lib/time";
-import type { Task } from "@/lib/database.types";
+import type { TaskCategory, TaskWithAssignees } from "@/lib/database.types";
+
+type ManageTask = TaskWithAssignees & {
+  task_categories: Pick<TaskCategory, "id" | "name" | "color"> | null;
+};
 import DeleteTaskButton from "@/components/DeleteTaskButton";
 import { CategoryDot } from "@/components/TaskForm";
 import { displayName } from "@/lib/profile";
@@ -17,10 +21,10 @@ export default async function ManagePage({
   await requireOrganizerAccess(eventId);
   const supabase = await createClient();
 
-  const [{ data: tasks }, { data: memberships }] = await Promise.all([
+  const [{ data: rawTasks }, { data: memberships }] = await Promise.all([
     supabase
       .from("tasks")
-      .select("*, task_categories(id, name, color)")
+      .select("*, task_categories(id, name, color), task_assignees(profile_id)")
       .eq("event_id", eventId)
       .is("deleted_at", null)
       .order("start_time", { ascending: true }),
@@ -38,16 +42,20 @@ export default async function ManagePage({
     if (p) nameById.set(p.id, displayName(p));
   }
 
-  const allTasks = tasks ?? [];
-  const unassigned = allTasks.filter((t) => !t.assigned_to);
+  const allTasks: ManageTask[] = (rawTasks ?? []).map((t) => ({
+    ...t,
+    assigneeIds: t.task_assignees.map((a) => a.profile_id),
+  }));
+  const unassigned = allTasks.filter((t) => t.assigneeIds.length === 0);
 
-  const overlaps: { a: Task; b: Task; person: string }[] = [];
-  const byPerson = new Map<string, Task[]>();
+  const overlaps: { a: TaskWithAssignees; b: TaskWithAssignees; person: string }[] = [];
+  const byPerson = new Map<string, TaskWithAssignees[]>();
   for (const t of allTasks) {
-    if (!t.assigned_to) continue;
-    const list = byPerson.get(t.assigned_to) ?? [];
-    list.push(t);
-    byPerson.set(t.assigned_to, list);
+    for (const personId of t.assigneeIds) {
+      const list = byPerson.get(personId) ?? [];
+      list.push(t);
+      byPerson.set(personId, list);
+    }
   }
   for (const [personId, personTasks] of byPerson) {
     const sorted = [...personTasks].sort((a, b) => a.start_time.localeCompare(b.start_time));
@@ -108,7 +116,7 @@ export default async function ManagePage({
               </p>
               <ul className="space-y-1 text-sm text-red-800">
                 {overlaps.map(({ a, b, person }) => (
-                  <li key={`${a.id}-${b.id}`}>
+                  <li key={`${a.id}-${b.id}-${person}`}>
                     {person}: &quot;{a.title}&quot; overlaps &quot;{b.title}&quot; (
                     {formatTaskRange(a.start_time, a.end_time)} / {formatTaskRange(b.start_time, b.end_time)})
                   </li>
@@ -122,31 +130,36 @@ export default async function ManagePage({
       <div>
         <h3 className="font-medium text-sm text-neutral-500 mb-2">All tasks</h3>
         <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
-          {allTasks.map((task) => (
-            <li key={task.id} className="flex items-center justify-between gap-3 px-4 py-3">
-              <div className="min-w-0 flex items-start gap-2">
-                <span className="mt-1.5 shrink-0">
-                  <CategoryDot category={task.task_categories} />
-                </span>
-                <div className="min-w-0">
-                  <p className="font-medium truncate">{task.title}</p>
-                  <p className="text-sm text-neutral-600">
-                    {formatTaskRange(task.start_time, task.end_time)}
-                    {task.location ? ` · ${task.location}` : ""} ·{" "}
-                    {task.assigned_to ? nameById.get(task.assigned_to) ?? "Unknown" : (
-                      <span className="text-orange-700">Unassigned</span>
-                    )}
-                  </p>
+          {allTasks.map((task) => {
+            const assigneeNames = task.assigneeIds.map((id) => nameById.get(id) ?? "Unknown");
+            return (
+              <li key={task.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0 flex items-start gap-2">
+                  <span className="mt-1.5 shrink-0">
+                    <CategoryDot category={task.task_categories} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{task.title}</p>
+                    <p className="text-sm text-neutral-600">
+                      {formatTaskRange(task.start_time, task.end_time)}
+                      {task.location ? ` · ${task.location}` : ""} ·{" "}
+                      {assigneeNames.length > 0 ? (
+                        assigneeNames.join(", ")
+                      ) : (
+                        <span className="text-orange-700">Unassigned</span>
+                      )}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-3 text-sm shrink-0">
-                <Link href={`/events/${eventId}/manage/tasks/${task.id}/edit`} className="text-esn-blue hover:underline">
-                  Edit
-                </Link>
-                <DeleteTaskButton eventId={eventId} taskId={task.id} />
-              </div>
-            </li>
-          ))}
+                <div className="flex items-center gap-3 text-sm shrink-0">
+                  <Link href={`/events/${eventId}/manage/tasks/${task.id}/edit`} className="text-esn-blue hover:underline">
+                    Edit
+                  </Link>
+                  <DeleteTaskButton eventId={eventId} taskId={task.id} />
+                </div>
+              </li>
+            );
+          })}
           {allTasks.length === 0 && (
             <li className="px-4 py-6 text-sm text-neutral-500 text-center">No tasks yet.</li>
           )}

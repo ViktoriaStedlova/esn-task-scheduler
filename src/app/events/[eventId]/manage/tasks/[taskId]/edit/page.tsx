@@ -19,7 +19,12 @@ export default async function EditTaskPage({
   const [{ data: event }, { data: task }, { data: memberships }, { data: categories }] =
     await Promise.all([
       supabase.from("events").select("start_date, end_date").eq("id", eventId).single(),
-      supabase.from("tasks").select("*").eq("id", taskId).eq("event_id", eventId).single(),
+      supabase
+        .from("tasks")
+        .select("*, task_assignees(profile_id)")
+        .eq("id", taskId)
+        .eq("event_id", eventId)
+        .single(),
       supabase
         .from("event_memberships")
         .select("profiles(id, full_name, nickname, email)")
@@ -52,6 +57,7 @@ export default async function EditTaskPage({
         eventStartDate={event?.start_date ?? ""}
         eventEndDate={event?.end_date ?? ""}
         task={task}
+        defaultAssigneeIds={task.task_assignees.map((a) => a.profile_id)}
         submitLabel="Save changes"
       />
     </main>

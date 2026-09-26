@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { requireProfile } from "@/lib/current-user";
+import { getEventMembership } from "@/lib/current-user";
 import { formatDayLabel } from "@/lib/time";
 import NavLink from "@/components/NavLink";
 
@@ -13,24 +13,16 @@ export default async function EventLayout({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = await params;
-  const profile = await requireProfile();
   const supabase = await createClient();
 
-  const { data: membership } = await supabase
-    .from("event_memberships")
-    .select("role")
-    .eq("event_id", eventId)
-    .eq("profile_id", profile.id)
-    .maybeSingle();
+  // Runs alongside the profile+membership check (getEventMembership) rather than
+  // after it — the event row doesn't depend on knowing who's asking.
+  const [membership, { data: event }] = await Promise.all([
+    getEventMembership(eventId),
+    supabase.from("events").select("*").eq("id", eventId).single(),
+  ]);
 
   if (!membership) notFound();
-
-  const { data: event } = await supabase
-    .from("events")
-    .select("*")
-    .eq("id", eventId)
-    .single();
-
   if (!event) notFound();
 
   const isOrganizer = membership.role === "organizer";

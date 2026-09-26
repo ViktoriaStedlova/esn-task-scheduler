@@ -1,8 +1,14 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/database.types";
 
-export async function requireProfile(): Promise<Profile> {
+// Wrapped in React's cache() so that within a single request, the layout and the
+// page it wraps (each of which needs the current profile) share one auth+DB round
+// trip instead of repeating it — this was the single biggest source of the
+// per-navigation latency (every nested call was re-verifying the session from
+// scratch).
+export const requireProfile = cache(async (): Promise<Profile> => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -19,9 +25,9 @@ export async function requireProfile(): Promise<Profile> {
   if (!profile) redirect("/login");
 
   return profile;
-}
+});
 
-export async function requireOrganizerAccess(eventId: string): Promise<Profile> {
+export const getEventMembership = cache(async (eventId: string) => {
   const profile = await requireProfile();
   const supabase = await createClient();
 
@@ -32,9 +38,16 @@ export async function requireOrganizerAccess(eventId: string): Promise<Profile> 
     .eq("profile_id", profile.id)
     .maybeSingle();
 
+  return membership;
+});
+
+export const requireOrganizerAccess = cache(async (eventId: string): Promise<Profile> => {
+  const profile = await requireProfile();
+  const membership = await getEventMembership(eventId);
+
   if (!membership || membership.role !== "organizer") {
     redirect(`/events/${eventId}/calendar`);
   }
 
   return profile;
-}
+});

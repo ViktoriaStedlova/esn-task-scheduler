@@ -23,7 +23,7 @@ export default function TaskForm({
   eventEndDate,
   task,
   defaults,
-  allowMultipleAssignees = false,
+  defaultAssigneeIds = [],
   submitLabel,
 }: {
   action: (formData: FormData) => void;
@@ -33,7 +33,7 @@ export default function TaskForm({
   eventEndDate: string;
   task?: Task;
   defaults?: Defaults;
-  allowMultipleAssignees?: boolean;
+  defaultAssigneeIds?: string[];
   submitLabel: string;
 }) {
   const initial = task ?? defaults ?? {};
@@ -159,42 +159,28 @@ export default function TaskForm({
         </select>
       </div>
 
-      {allowMultipleAssignees ? (
-        <div>
-          <span className="block text-sm font-medium mb-1">Assign to</span>
-          <p className="text-xs text-neutral-500 mb-2">
-            Select one or more people to create this task for each of them at once. Leave
-            everyone unchecked to create it unassigned.
-          </p>
-          <div className="max-h-48 overflow-auto rounded-md border border-neutral-300 divide-y divide-neutral-100">
-            {members.map((m) => (
-              <label key={m.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-                <input type="checkbox" name="assigned_to" value={m.id} />
-                {m.name}
-              </label>
-            ))}
-          </div>
+      <div>
+        <span className="block text-sm font-medium mb-1">Assign to</span>
+        <p className="text-xs text-neutral-500 mb-2">
+          Select one or more people — leave everyone unchecked to leave it unassigned.
+        </p>
+        <div className="max-h-48 overflow-auto rounded-md border border-neutral-300 divide-y divide-neutral-100">
+          {members.map((m) => (
+            <label key={m.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+              <input
+                type="checkbox"
+                name="assigned_to"
+                value={m.id}
+                defaultChecked={defaultAssigneeIds.includes(m.id)}
+              />
+              {m.name}
+            </label>
+          ))}
+          {members.length === 0 && (
+            <p className="px-3 py-2 text-sm text-neutral-400">No members yet.</p>
+          )}
         </div>
-      ) : (
-        <div>
-          <label className="block text-sm font-medium mb-1" htmlFor="assigned_to">
-            Assigned to
-          </label>
-          <select
-            id="assigned_to"
-            name="assigned_to"
-            defaultValue={task?.assigned_to ?? ""}
-            className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm bg-white"
-          >
-            <option value="">Unassigned</option>
-            {members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      </div>
 
       <div>
         <label className="block text-sm font-medium mb-1" htmlFor="description">

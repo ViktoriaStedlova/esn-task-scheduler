@@ -7,9 +7,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { generateAccessCode } from "@/lib/access-code";
 import { requireProfile } from "@/lib/current-user";
 import { combineDayAndTime } from "@/lib/time";
-import type { Database } from "@/lib/database.types";
-
-type TaskInsert = Database["public"]["Tables"]["tasks"]["Insert"];
 
 async function requireOrganizer(eventId: string) {
   const supabase = await createClient();
@@ -105,26 +102,29 @@ export async function createTask(eventId: string, formData: FormData) {
     throw new Error("End must be after start");
   }
 
-  const base = {
-    event_id: eventId,
-    title,
-    description,
-    location,
-    start_time: startIso,
-    end_time: endIso,
-    category_id,
-    created_by: profile.id,
-  };
-
-  // One row per selected assignee, so each person's instance can later be edited,
-  // reassigned, or deleted independently of the others.
-  const rows: TaskInsert[] = assignees.length > 0
-    ? assignees.map((assigned_to): TaskInsert => ({ ...base, assigned_to }))
-    : [{ ...base, assigned_to: null }];
-
-  const { error } = await supabase.from("tasks").insert(rows);
+  const { data: task, error } = await supabase
+    .from("tasks")
+    .insert({
+      event_id: eventId,
+      title,
+      description,
+      location,
+      start_time: startIso,
+      end_time: endIso,
+      category_id,
+      created_by: profile.id,
+    })
+    .select("id")
+    .single();
 
   if (error) throw new Error(error.message);
+
+  if (assignees.length > 0) {
+    const { error: assigneesError } = await supabase
+      .from("task_assignees")
+      .insert(assignees.map((profile_id) => ({ task_id: task.id, profile_id })));
+    if (assigneesError) throw new Error(assigneesError.message);
+  }
 
   revalidatePath(`/events/${eventId}/calendar`);
   revalidatePath(`/events/${eventId}/manage`);
@@ -142,8 +142,7 @@ export async function updateTask(taskId: string, eventId: string, formData: Form
   const startTimeOfDay = String(formData.get("start_time_of_day") ?? "");
   const endTimeOfDay = String(formData.get("end_time_of_day") ?? "");
   const category_id = String(formData.get("category_id") ?? "") || null;
-  const assignedToRaw = String(formData.get("assigned_to") ?? "");
-  const assigned_to = assignedToRaw || null;
+  const assignees = formData.getAll("assigned_to").map(String).filter(Boolean);
 
   if (!title || !startDay || !endDay || !startTimeOfDay || !endTimeOfDay) {
     throw new Error("Title, start day/time, and end day/time are required");
@@ -164,13 +163,23 @@ export async function updateTask(taskId: string, eventId: string, formData: Form
       location,
       start_time: startIso,
       end_time: endIso,
-      assigned_to,
       category_id,
     })
     .eq("id", taskId)
     .eq("event_id", eventId);
 
   if (error) throw new Error(error.message);
+
+  // Replace the assignee set wholesale — simpler and safe at this app's scale.
+  const { error: clearError } = await supabase.from("task_assignees").delete().eq("task_id", taskId);
+  if (clearError) throw new Error(clearError.message);
+
+  if (assignees.length > 0) {
+    const { error: assigneesError } = await supabase
+      .from("task_assignees")
+      .insert(assignees.map((profile_id) => ({ task_id: taskId, profile_id })));
+    if (assigneesError) throw new Error(assigneesError.message);
+  }
 
   revalidatePath(`/events/${eventId}/calendar`);
   revalidatePath(`/events/${eventId}/manage`);
@@ -182,7 +191,7 @@ export async function duplicateTask(eventId: string, taskId: string): Promise<st
 
   const { data: original, error: fetchError } = await supabase
     .from("tasks")
-    .select("*")
+    .select("*, task_assignees(profile_id)")
     .eq("id", taskId)
     .eq("event_id", eventId)
     .single();
@@ -198,7 +207,6 @@ export async function duplicateTask(eventId: string, taskId: string): Promise<st
       location: original.location,
       start_time: original.start_time,
       end_time: original.end_time,
-      assigned_to: original.assigned_to,
       category_id: original.category_id,
       created_by: original.created_by,
     })
@@ -206,6 +214,13 @@ export async function duplicateTask(eventId: string, taskId: string): Promise<st
     .single();
 
   if (error) throw new Error(error.message);
+
+  if (original.task_assignees.length > 0) {
+    const { error: assigneesError } = await supabase.from("task_assignees").insert(
+      original.task_assignees.map(({ profile_id }) => ({ task_id: copy.id, profile_id }))
+    );
+    if (assigneesError) throw new Error(assigneesError.message);
+  }
 
   revalidatePath(`/events/${eventId}/calendar`);
   revalidatePath(`/events/${eventId}/manage`);

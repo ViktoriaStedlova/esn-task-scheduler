@@ -60,7 +60,6 @@ export default async function NewTaskPage({
               }
             : undefined
         }
-        allowMultipleAssignees
         submitLabel="Create task"
       />
     </main>

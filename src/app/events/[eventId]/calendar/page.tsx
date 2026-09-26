@@ -21,7 +21,7 @@ export default async function CalendarPage({
         .eq("event_id", eventId),
       supabase
         .from("tasks")
-        .select("*")
+        .select("*, task_assignees(profile_id)")
         .eq("event_id", eventId)
         .is("deleted_at", null)
         .order("start_time", { ascending: true }),
@@ -41,13 +41,18 @@ export default async function CalendarPage({
 
   if (!event) return null;
 
+  const initialTasks = (tasks ?? []).map((t) => ({
+    ...t,
+    assigneeIds: t.task_assignees.map((a) => a.profile_id),
+  }));
+
   return (
     <Timeline
       eventId={eventId}
       eventStartDate={event.start_date}
       eventEndDate={event.end_date}
       members={members}
-      initialTasks={tasks ?? []}
+      initialTasks={initialTasks}
       categories={categories ?? []}
       isOrganizer={isOrganizer}
     />

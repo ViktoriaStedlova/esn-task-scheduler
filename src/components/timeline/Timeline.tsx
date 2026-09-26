@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { formatTime, getEventDays } from "@/lib/time";
 import { categoryColorClasses } from "@/lib/colors";
 import { duplicateTask } from "@/app/events/actions";
-import type { Task, TaskCategory } from "@/lib/database.types";
+import type { Task, TaskAssignee, TaskCategory, TaskWithAssignees } from "@/lib/database.types";
 
 interface Member {
   id: string;
@@ -41,12 +41,12 @@ export default function Timeline({
   eventStartDate: string;
   eventEndDate: string;
   members: Member[];
-  initialTasks: Task[];
+  initialTasks: TaskWithAssignees[];
   categories: TaskCategory[];
   isOrganizer: boolean;
 }) {
   const router = useRouter();
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const [tasks, setTasks] = useState<TaskWithAssignees[]>(initialTasks);
   const categoryById = useMemo(() => {
     const map = new Map<string, TaskCategory>();
     for (const c of categories) map.set(c.id, c);
@@ -79,8 +79,34 @@ export default function Timeline({
               return prev.filter((t) => t.id !== oldId);
             }
             const row = payload.new as Task;
-            const exists = prev.some((t) => t.id === row.id);
-            return exists ? prev.map((t) => (t.id === row.id ? row : t)) : [...prev, row];
+            const existing = prev.find((t) => t.id === row.id);
+            const merged: TaskWithAssignees = { ...row, assigneeIds: existing?.assigneeIds ?? [] };
+            return existing ? prev.map((t) => (t.id === row.id ? merged : t)) : [...prev, merged];
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "task_assignees" },
+        (payload: RealtimePostgresChangesPayload<TaskAssignee>) => {
+          setTasks((prev) => {
+            if (payload.eventType === "INSERT") {
+              const { task_id, profile_id } = payload.new as TaskAssignee;
+              return prev.map((t) =>
+                t.id === task_id && !t.assigneeIds.includes(profile_id)
+                  ? { ...t, assigneeIds: [...t.assigneeIds, profile_id] }
+                  : t
+              );
+            }
+            if (payload.eventType === "DELETE") {
+              const { task_id, profile_id } = payload.old as TaskAssignee;
+              return prev.map((t) =>
+                t.id === task_id
+                  ? { ...t, assigneeIds: t.assigneeIds.filter((id) => id !== profile_id) }
+                  : t
+              );
+            }
+            return prev;
           });
         }
       )
@@ -104,11 +130,9 @@ export default function Timeline({
   const visibleTasks = useMemo(() => {
     return tasks.filter((t) => {
       if (t.deleted_at) return false;
-      if (!t.assigned_to) return false;
-      if (!selectedPeople.includes(t.assigned_to)) return false;
       return format(new Date(t.start_time), "yyyy-MM-dd") === selectedDay;
     });
-  }, [tasks, selectedDay, selectedPeople]);
+  }, [tasks, selectedDay]);
 
   const columns = members.filter((m) => selectedPeople.includes(m.id));
 
@@ -225,7 +249,7 @@ export default function Timeline({
             </div>
           ) : (
             columns.map((member) => {
-              const memberTasks = visibleTasks.filter((t) => t.assigned_to === member.id);
+              const memberTasks = visibleTasks.filter((t) => t.assigneeIds.includes(member.id));
               return (
                 <div key={member.id} className="w-40 shrink-0 border-r border-neutral-100">
                   <div className="h-10 border-b border-neutral-200 flex items-center justify-center px-2 text-center bg-white">

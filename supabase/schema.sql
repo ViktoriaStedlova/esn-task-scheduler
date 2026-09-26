@@ -76,7 +76,6 @@ create table public.tasks (
   location text,
   start_time timestamptz not null,
   end_time timestamptz not null,
-  assigned_to uuid references public.profiles (id) on delete set null,
   category_id uuid references public.task_categories (id) on delete set null,
   created_by uuid references public.profiles (id) on delete set null,
   deleted_at timestamptz,
@@ -85,10 +84,18 @@ create table public.tasks (
   constraint task_end_after_start check (end_time > start_time)
 );
 
+-- A task can have zero or more assignees (many-to-many), so it can be assigned to
+-- multiple people at once as a single task rather than one row per person.
+create table public.task_assignees (
+  task_id uuid not null references public.tasks (id) on delete cascade,
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  primary key (task_id, profile_id)
+);
+
 create index tasks_event_id_idx on public.tasks (event_id);
-create index tasks_assigned_to_idx on public.tasks (assigned_to);
 create index tasks_event_time_idx on public.tasks (event_id, start_time);
 create index tasks_category_id_idx on public.tasks (category_id);
+create index task_assignees_profile_id_idx on public.task_assignees (profile_id);
 create index task_categories_event_id_idx on public.task_categories (event_id);
 create index task_templates_event_id_idx on public.task_templates (event_id);
 create index event_memberships_event_id_idx on public.event_memberships (event_id);
@@ -96,6 +103,7 @@ create index event_memberships_profile_id_idx on public.event_memberships (profi
 
 -- Full row images on UPDATE/DELETE so Realtime payloads carry old + new values.
 alter table public.tasks replica identity full;
+alter table public.task_assignees replica identity full;
 
 -- ============================================================================
 -- updated_at trigger
@@ -238,8 +246,21 @@ begin
     raise exception 'Target user is not a member of this event';
   end if;
 
-  update public.tasks set assigned_to = p_target_profile_id
-    where event_id = p_event_id and assigned_to = p_placeholder_id;
+  -- Move the placeholder's task assignments to the target, skipping any task
+  -- where the target is already an assignee (would otherwise violate the
+  -- task_assignees primary key).
+  update public.task_assignees ta
+    set profile_id = p_target_profile_id
+    where ta.profile_id = p_placeholder_id
+      and ta.task_id in (select id from public.tasks where event_id = p_event_id)
+      and not exists (
+        select 1 from public.task_assignees ta2
+        where ta2.task_id = ta.task_id and ta2.profile_id = p_target_profile_id
+      );
+
+  delete from public.task_assignees
+    where profile_id = p_placeholder_id
+      and task_id in (select id from public.tasks where event_id = p_event_id);
 
   delete from public.event_memberships
     where event_id = p_event_id and profile_id = p_placeholder_id;
@@ -262,6 +283,7 @@ alter table public.profiles enable row level security;
 alter table public.events enable row level security;
 alter table public.event_memberships enable row level security;
 alter table public.tasks enable row level security;
+alter table public.task_assignees enable row level security;
 alter table public.task_categories enable row level security;
 alter table public.task_templates enable row level security;
 
@@ -348,6 +370,32 @@ create policy "tasks_update_organizers"
   using (public.is_event_organizer(event_id))
   with check (public.is_event_organizer(event_id));
 
+-- task_assignees: a task can have several assignees; members can see who's assigned
+-- to any task they can see; only organizers add/remove assignees.
+create policy "task_assignees_select_members"
+  on public.task_assignees for select
+  using (
+    exists (
+      select 1 from public.tasks t
+      where t.id = task_assignees.task_id and public.is_event_member(t.event_id)
+    )
+  );
+
+create policy "task_assignees_manage_organizers"
+  on public.task_assignees for all
+  using (
+    exists (
+      select 1 from public.tasks t
+      where t.id = task_assignees.task_id and public.is_event_organizer(t.event_id)
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.tasks t
+      where t.id = task_assignees.task_id and public.is_event_organizer(t.event_id)
+    )
+  );
+
 -- task_categories / task_templates: members read (needed to render category colors
 -- on the shared calendar, which volunteers can also see); only organizers write.
 create policy "task_categories_select_members"
@@ -373,5 +421,6 @@ create policy "task_templates_manage_organizers"
 -- ============================================================================
 
 alter publication supabase_realtime add table public.tasks;
+alter publication supabase_realtime add table public.task_assignees;
 alter publication supabase_realtime add table public.event_memberships;
 alter publication supabase_realtime add table public.task_categories;
