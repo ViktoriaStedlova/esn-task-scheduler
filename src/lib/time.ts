@@ -1,21 +1,24 @@
-import { eachDayOfInterval, format, isSameDay, isWithinInterval, parseISO } from "date-fns";
+import { eachDayOfInterval, format, isWithinInterval, parseISO } from "date-fns";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+
+/** All event times are entered and displayed in this fixed zone, regardless of
+ * where the app happens to be running (local dev vs. Vercel's UTC servers). */
+const EVENT_TZ = "Europe/Bratislava";
 
 /** e.g. "Sat 14 Mar, 06:00–07:00" */
 export function formatTaskRange(startIso: string, endIso: string): string {
-  const start = new Date(startIso);
-  const end = new Date(endIso);
-  const day = format(start, "EEE d MMM");
-  const startTime = format(start, "HH:mm");
-  const endTime = format(end, "HH:mm");
+  const day = formatInTimeZone(startIso, EVENT_TZ, "EEE d MMM");
+  const startTime = formatInTimeZone(startIso, EVENT_TZ, "HH:mm");
+  const endTime = formatInTimeZone(endIso, EVENT_TZ, "HH:mm");
   return `${day}, ${startTime}–${endTime}`;
 }
 
 export function formatDayLabel(iso: string): string {
-  return format(new Date(iso), "EEE d MMM");
+  return formatInTimeZone(iso, EVENT_TZ, "EEE d MMM");
 }
 
 export function formatTime(iso: string): string {
-  return format(new Date(iso), "HH:mm");
+  return formatInTimeZone(iso, EVENT_TZ, "HH:mm");
 }
 
 export function isNowWithin(startIso: string, endIso: string): boolean {
@@ -24,7 +27,7 @@ export function isNowWithin(startIso: string, endIso: string): boolean {
 }
 
 export function isToday(iso: string): boolean {
-  return isSameDay(new Date(iso), new Date());
+  return formatInTimeZone(iso, EVENT_TZ, "yyyy-MM-dd") === formatInTimeZone(new Date(), EVENT_TZ, "yyyy-MM-dd");
 }
 
 export function tasksOverlap(
@@ -44,7 +47,8 @@ export function getEventDays(startDate: string, endDate: string): { value: strin
   }));
 }
 
-/** Combines a day ("yyyy-MM-dd") and a time ("HH:mm") into an ISO instant. */
+/** Combines a day ("yyyy-MM-dd") and a time ("HH:mm"), interpreted in the
+ * event's fixed timezone, into a UTC ISO instant. */
 export function combineDayAndTime(day: string, time: string): string {
-  return new Date(`${day}T${time}:00`).toISOString();
+  return fromZonedTime(`${day}T${time}:00`, EVENT_TZ).toISOString();
 }
