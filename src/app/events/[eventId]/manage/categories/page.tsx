@@ -1,9 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireOrganizerAccess } from "@/lib/current-user";
 import { createCategory } from "@/app/events/actions";
-import { categoryColorClasses } from "@/lib/colors";
 import ColorSwatchPicker from "@/components/ColorSwatchPicker";
-import DeleteCategoryButton from "@/components/DeleteCategoryButton";
+import EditCategoryForm from "@/components/EditCategoryForm";
 
 export default async function CategoriesPage({
   params,
@@ -44,18 +43,9 @@ export default async function CategoriesPage({
       </div>
 
       <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
-        {(categories ?? []).map((category) => {
-          const classes = categoryColorClasses(category.color);
-          return (
-            <li key={category.id} className="flex items-center justify-between gap-3 px-4 py-3">
-              <div className="flex items-center gap-2">
-                <span className={`h-3 w-3 rounded-full ${classes.dot}`} />
-                <span className="text-sm font-medium">{category.name}</span>
-              </div>
-              <DeleteCategoryButton eventId={eventId} categoryId={category.id} />
-            </li>
-          );
-        })}
+        {(categories ?? []).map((category) => (
+          <EditCategoryForm key={category.id} eventId={eventId} category={category} />
+        ))}
         {(categories ?? []).length === 0 && (
           <li className="px-4 py-6 text-sm text-neutral-500 text-center">No categories yet.</li>
         )}

@@ -256,6 +256,26 @@ export async function createCategory(eventId: string, formData: FormData) {
   revalidatePath(`/events/${eventId}/manage/categories`);
 }
 
+export async function updateCategory(eventId: string, categoryId: string, formData: FormData) {
+  const { supabase } = await requireOrganizer(eventId);
+
+  const name = String(formData.get("name") ?? "").trim();
+  const color = String(formData.get("color") ?? "blue");
+
+  if (!name) throw new Error("Category name is required");
+
+  const { error } = await supabase
+    .from("task_categories")
+    .update({ name, color: color as never })
+    .eq("id", categoryId)
+    .eq("event_id", eventId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/events/${eventId}/manage/categories`);
+  revalidatePath(`/events/${eventId}/calendar`);
+}
+
 export async function deleteCategory(eventId: string, categoryId: string) {
   const { supabase } = await requireOrganizer(eventId);
 
