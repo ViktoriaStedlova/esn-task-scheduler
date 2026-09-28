@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { EVENT_TZ, formatTime, getEventDays } from "@/lib/time";
+import { EVENT_TZ, formatTaskRange, formatTime, getEventDays } from "@/lib/time";
 import { categoryColorClasses } from "@/lib/colors";
 import { duplicateTask } from "@/app/events/actions";
 import type { Task, TaskAssignee, TaskCategory, TaskWithAssignees } from "@/lib/database.types";
@@ -28,6 +28,27 @@ function minutesFromDayStart(iso: string, dayValue: string): number {
 function timeToMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + m;
+}
+
+const TITLE_PREFIX = /^(Ing|Mgr|Bc|MUDr|JUDr|PhDr|RNDr|MVDr|Doc|Prof)\.\s*/i;
+/** First name only, for compact display inside narrow task blocks. */
+function shortName(name: string): string {
+  const stripped = name.replace(TITLE_PREFIX, "");
+  return stripped.split(" ")[0] || stripped;
+}
+
+function storageKey(eventId: string): string {
+  return `esn-timeline-view-${eventId}`;
+}
+
+function readStoredView(eventId: string): { day?: string; from?: string; to?: string } {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(storageKey(eventId));
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
 }
 
 export default function Timeline({
@@ -72,6 +93,29 @@ export default function Timeline({
   const [rangeEnd, setRangeEnd] = useState("23:59");
   const [selectedPeople, setSelectedPeople] = useState<string[]>(members.map((m) => m.id));
   const [peoplePickerOpen, setPeoplePickerOpen] = useState(false);
+  const [infoTask, setInfoTask] = useState<TaskWithAssignees | null>(null);
+
+  // Restore the last-used day/time range after mount (client-only, so the
+  // server-rendered HTML always matches the client's first render).
+  useEffect(() => {
+    const stored = readStoredView(eventId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time rehydration from localStorage
+    if (stored.day && days.some((d) => d.value === stored.day)) setSelectedDay(stored.day);
+    if (stored.from) setRangeStart(stored.from);
+    if (stored.to) setRangeEnd(stored.to);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventId]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        storageKey(eventId),
+        JSON.stringify({ day: selectedDay, from: rangeStart, to: rangeEnd })
+      );
+    } catch {
+      // ignore — per-viewer convenience only
+    }
+  }, [eventId, selectedDay, rangeStart, rangeEnd]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -236,8 +280,8 @@ export default function Timeline({
 
       <div className="flex-1 overflow-auto">
         <div className="flex min-w-max">
-          <div className="sticky left-0 z-10 bg-white border-r border-neutral-200 w-14 shrink-0">
-            <div className="h-10 border-b border-neutral-200 bg-white" />
+          <div className="sticky left-0 z-20 bg-white border-r border-neutral-200 w-14 shrink-0">
+            <div className="sticky top-0 z-20 h-10 border-b border-neutral-200 bg-white" />
             <div className="relative" style={{ height: totalMinutes * PX_PER_MIN }}>
               {hourMarks.map((m) => (
                 <div
@@ -260,7 +304,7 @@ export default function Timeline({
               const memberTasks = visibleTasks.filter((t) => t.assigneeIds.includes(member.id));
               return (
                 <div key={member.id} className="w-40 shrink-0 border-r border-neutral-100">
-                  <div className="h-10 border-b border-neutral-200 flex items-center justify-center px-2 text-center bg-white">
+                  <div className="sticky top-0 z-10 h-10 border-b border-neutral-200 flex items-center justify-center px-2 text-center bg-white">
                     <span className="text-xs font-medium truncate w-full">{member.name}</span>
                   </div>
                   <div className="relative" style={{ height: totalMinutes * PX_PER_MIN }}>
@@ -280,49 +324,73 @@ export default function Timeline({
                         task.category_id ? categoryById.get(task.category_id)?.color : undefined
                       );
                       const editHref = `/events/${eventId}/manage/tasks/${task.id}/edit`;
+                      const assigneeNames = task.assigneeIds.map((id) => memberNameById.get(id) ?? "?");
+                      const canStackNames = height >= 45 && assigneeNames.length > 0;
                       return (
                         <div
                           key={task.id}
-                          role={isOrganizer ? "button" : undefined}
-                          tabIndex={isOrganizer ? 0 : undefined}
-                          onClick={isOrganizer ? () => router.push(editHref) : undefined}
-                          onKeyDown={
-                            isOrganizer
-                              ? (e) => {
-                                  if (e.key === "Enter") router.push(editHref);
-                                }
-                              : undefined
-                          }
-                          className={`absolute left-0.5 right-0.5 rounded-md ${classes.bg} border ${classes.border} ${classes.text} text-[11px] px-1.5 py-1 overflow-hidden hover:brightness-95 transition-[filter] ${
-                            isOrganizer ? "cursor-pointer" : ""
-                          }`}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setInfoTask(task)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") setInfoTask(task);
+                          }}
+                          className={`absolute left-0.5 right-0.5 rounded-md ${classes.bg} border ${classes.border} ${classes.text} text-[11px] px-1.5 py-1 overflow-hidden hover:brightness-95 transition-[filter] cursor-pointer`}
                           style={{ top, height }}
                         >
                           {isOrganizer && (
-                            <button
-                              type="button"
-                              title="Duplicate task"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                duplicateTask(eventId, task.id).then((newId) => {
-                                  router.push(`/events/${eventId}/manage/tasks/${newId}/edit`);
-                                });
-                              }}
-                              className="absolute top-0.5 right-0.5 h-4 w-4 flex items-center justify-center rounded bg-white/70 text-[10px] leading-none hover:bg-white"
-                            >
-                              ⧉
-                            </button>
+                            <div className="absolute top-0.5 right-0.5 flex gap-0.5">
+                              <button
+                                type="button"
+                                title="Edit task"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  router.push(editHref);
+                                }}
+                                className="h-4 w-4 flex items-center justify-center rounded bg-white/70 text-[10px] leading-none hover:bg-white"
+                              >
+                                ✎
+                              </button>
+                              <button
+                                type="button"
+                                title="Duplicate task"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  duplicateTask(eventId, task.id).then((newId) => {
+                                    router.push(`/events/${eventId}/manage/tasks/${newId}/edit`);
+                                  });
+                                }}
+                                className="h-4 w-4 flex items-center justify-center rounded bg-white/70 text-[10px] leading-none hover:bg-white"
+                              >
+                                ⧉
+                              </button>
+                            </div>
                           )}
-                          <p className="font-medium truncate pr-4">{task.title}</p>
+                          <p className="font-medium truncate pr-8">{task.title}</p>
                           <p className="truncate opacity-80">
                             {formatTime(task.start_time)}–{formatTime(task.end_time)}
                             {task.location ? ` · ${task.location}` : ""}
                           </p>
-                          <span
-                            className={`inline-block mt-0.5 max-w-full truncate rounded ${classes.chip} text-white text-[10px] leading-tight px-1 py-0.5`}
-                          >
-                            {task.assigneeIds.map((id) => memberNameById.get(id) ?? "?").join(", ")}
-                          </span>
+                          {canStackNames ? (
+                            <div className="mt-0.5 flex flex-col gap-0.5 max-w-full">
+                              {assigneeNames.map((n, i) => (
+                                <span
+                                  key={i}
+                                  className={`truncate rounded ${classes.chip} text-white text-[9px] leading-tight px-1 py-0.5`}
+                                >
+                                  {shortName(n)}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            assigneeNames.length > 0 && (
+                              <span
+                                className={`inline-block mt-0.5 max-w-full truncate rounded ${classes.chip} text-white text-[10px] leading-tight px-1 py-0.5`}
+                              >
+                                {assigneeNames.join(", ")}
+                              </span>
+                            )
+                          )}
                         </div>
                       );
                     })}
@@ -333,6 +401,48 @@ export default function Timeline({
           )}
         </div>
       </div>
+
+      {infoTask && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4"
+          onClick={() => setInfoTask(null)}
+        >
+          <div
+            className="w-full max-w-xs rounded-lg bg-white p-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="font-semibold text-sm">{infoTask.title}</h3>
+              <button
+                type="button"
+                onClick={() => setInfoTask(null)}
+                className="text-neutral-400 hover:text-neutral-600 text-lg leading-none"
+              >
+                &times;
+              </button>
+            </div>
+            <p className="text-xs text-neutral-500 mt-1">
+              {formatTaskRange(infoTask.start_time, infoTask.end_time)}
+              {infoTask.location ? ` · ${infoTask.location}` : ""}
+            </p>
+            {infoTask.description && (
+              <p className="text-sm text-neutral-700 mt-2 whitespace-pre-wrap">{infoTask.description}</p>
+            )}
+            <div className="mt-3">
+              <p className="text-xs font-medium text-neutral-500 mb-1">Assigned to</p>
+              {infoTask.assigneeIds.length > 0 ? (
+                <ul className="text-sm space-y-0.5">
+                  {infoTask.assigneeIds.map((id) => (
+                    <li key={id}>{memberNameById.get(id) ?? "?"}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-neutral-400">Unassigned</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -28,7 +28,7 @@ export default async function EventLayout({
   const isOrganizer = membership.role === "organizer";
 
   return (
-    <div className="flex-1 flex flex-col">
+    <div className="flex-1 flex flex-col min-h-0">
       <header className="border-b border-neutral-200">
         <div className="max-w-6xl mx-auto w-full px-4 py-3 flex items-center justify-between gap-4">
           <div>
