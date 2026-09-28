@@ -372,11 +372,11 @@ export default function Timeline({
                             {task.location ? ` · ${task.location}` : ""}
                           </p>
                           {canStackNames ? (
-                            <div className="mt-0.5 flex flex-col gap-0.5 max-w-full">
+                            <div className="mt-0.5 flex flex-wrap items-start gap-0.5 max-w-full">
                               {assigneeNames.map((n, i) => (
                                 <span
                                   key={i}
-                                  className={`truncate rounded ${classes.chip} text-white text-[9px] leading-tight px-1 py-0.5`}
+                                  className={`inline-block max-w-full truncate rounded ${classes.chip} text-white text-[9px] leading-tight px-1 py-0.5`}
                                 >
                                   {shortName(n)}
                                 </span>
