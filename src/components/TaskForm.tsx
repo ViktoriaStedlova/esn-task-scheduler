@@ -1,5 +1,5 @@
-import { format } from "date-fns";
-import { getEventDays } from "@/lib/time";
+import { formatInTimeZone } from "date-fns-tz";
+import { EVENT_TZ, getEventDays } from "@/lib/time";
 import type { Task, TaskCategory } from "@/lib/database.types";
 import { categoryColorClasses } from "@/lib/colors";
 
@@ -38,10 +38,10 @@ export default function TaskForm({
 }) {
   const initial = task ?? defaults ?? {};
   const days = getEventDays(eventStartDate, eventEndDate);
-  const defaultStartDay = task ? format(new Date(task.start_time), "yyyy-MM-dd") : days[0]?.value;
-  const defaultEndDay = task ? format(new Date(task.end_time), "yyyy-MM-dd") : days[0]?.value;
-  const defaultStartTime = task ? format(new Date(task.start_time), "HH:mm") : undefined;
-  const defaultEndTime = task ? format(new Date(task.end_time), "HH:mm") : undefined;
+  const defaultStartDay = task ? formatInTimeZone(task.start_time, EVENT_TZ, "yyyy-MM-dd") : days[0]?.value;
+  const defaultEndDay = task ? formatInTimeZone(task.end_time, EVENT_TZ, "yyyy-MM-dd") : days[0]?.value;
+  const defaultStartTime = task ? formatInTimeZone(task.start_time, EVENT_TZ, "HH:mm") : undefined;
+  const defaultEndTime = task ? formatInTimeZone(task.end_time, EVENT_TZ, "HH:mm") : undefined;
 
   return (
     <form action={action} className="space-y-4">
