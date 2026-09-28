@@ -3,7 +3,7 @@ import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 
 /** All event times are entered and displayed in this fixed zone, regardless of
  * where the app happens to be running (local dev vs. Vercel's UTC servers). */
-const EVENT_TZ = "Europe/Bratislava";
+export const EVENT_TZ = "Europe/Bratislava";
 
 /** e.g. "Sat 14 Mar, 06:00–07:00" */
 export function formatTaskRange(startIso: string, endIso: string): string {

@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { formatTime, getEventDays } from "@/lib/time";
+import { EVENT_TZ, formatTime, getEventDays } from "@/lib/time";
 import { categoryColorClasses } from "@/lib/colors";
 import { duplicateTask } from "@/app/events/actions";
 import type { Task, TaskAssignee, TaskCategory, TaskWithAssignees } from "@/lib/database.types";
@@ -18,9 +18,11 @@ interface Member {
 
 const PX_PER_MIN = 1;
 
-function minutesSinceMidnight(iso: string): number {
-  const d = new Date(iso);
-  return d.getHours() * 60 + d.getMinutes();
+/** Minutes between `dayValue`'s midnight (in EVENT_TZ) and `iso`. Can exceed
+ * 1440 for a task that runs past midnight into the next day. */
+function minutesFromDayStart(iso: string, dayValue: string): number {
+  const dayStart = fromZonedTime(`${dayValue}T00:00:00`, EVENT_TZ);
+  return (new Date(iso).getTime() - dayStart.getTime()) / 60000;
 }
 
 function timeToMinutes(hhmm: string): number {
@@ -62,7 +64,7 @@ export default function Timeline({
   const days = useMemo(() => getEventDays(eventStartDate, eventEndDate), [eventStartDate, eventEndDate]);
 
   const [selectedDay, setSelectedDay] = useState(() => {
-    const today = format(new Date(), "yyyy-MM-dd");
+    const today = formatInTimeZone(new Date(), EVENT_TZ, "yyyy-MM-dd");
     const withinEvent = days.some((d) => d.value === today);
     return withinEvent ? today : days[0]?.value ?? today;
   });
@@ -136,7 +138,7 @@ export default function Timeline({
   const visibleTasks = useMemo(() => {
     return tasks.filter((t) => {
       if (t.deleted_at) return false;
-      return format(new Date(t.start_time), "yyyy-MM-dd") === selectedDay;
+      return formatInTimeZone(t.start_time, EVENT_TZ, "yyyy-MM-dd") === selectedDay;
     });
   }, [tasks, selectedDay]);
 
@@ -270,8 +272,8 @@ export default function Timeline({
                       />
                     ))}
                     {memberTasks.map((task) => {
-                      const startMin = minutesSinceMidnight(task.start_time);
-                      const endMin = minutesSinceMidnight(task.end_time);
+                      const startMin = minutesFromDayStart(task.start_time, selectedDay);
+                      const endMin = minutesFromDayStart(task.end_time, selectedDay);
                       const top = (startMin - rangeStartMin) * PX_PER_MIN;
                       const height = Math.max((endMin - startMin) * PX_PER_MIN, 22);
                       const classes = categoryColorClasses(
