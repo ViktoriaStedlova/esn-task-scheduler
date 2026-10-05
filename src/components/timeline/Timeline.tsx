@@ -119,13 +119,29 @@ export default function Timeline({
 
   useEffect(() => {
     const supabase = createClient();
+
+    // Saving one task fires a burst of realtime events (the task row plus one per
+    // assignee change). Apply a burst in a single render instead of one per event.
+    let queue: Array<(prev: TaskWithAssignees[]) => TaskWithAssignees[]> = [];
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const enqueue = (fn: (prev: TaskWithAssignees[]) => TaskWithAssignees[]) => {
+      queue.push(fn);
+      if (timer) return;
+      timer = setTimeout(() => {
+        const fns = queue;
+        queue = [];
+        timer = null;
+        setTasks((prev) => fns.reduce((acc, f) => f(acc), prev));
+      }, 60);
+    };
+
     const channel = supabase
       .channel(`event-${eventId}-tasks`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "tasks", filter: `event_id=eq.${eventId}` },
         (payload: RealtimePostgresChangesPayload<Task>) => {
-          setTasks((prev) => {
+          enqueue((prev) => {
             if (payload.eventType === "DELETE") {
               const oldId = (payload.old as Partial<Task>).id;
               return prev.filter((t) => t.id !== oldId);
@@ -141,7 +157,7 @@ export default function Timeline({
         "postgres_changes",
         { event: "*", schema: "public", table: "task_assignees" },
         (payload: RealtimePostgresChangesPayload<TaskAssignee>) => {
-          setTasks((prev) => {
+          enqueue((prev) => {
             if (payload.eventType === "INSERT") {
               const { task_id, profile_id } = payload.new as TaskAssignee;
               return prev.map((t) =>
@@ -165,6 +181,7 @@ export default function Timeline({
       .subscribe();
 
     return () => {
+      if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
   }, [eventId]);
@@ -185,6 +202,18 @@ export default function Timeline({
       return formatInTimeZone(t.start_time, EVENT_TZ, "yyyy-MM-dd") === selectedDay;
     });
   }, [tasks, selectedDay]);
+
+  const tasksByMember = useMemo(() => {
+    const map = new Map<string, TaskWithAssignees[]>();
+    for (const t of visibleTasks) {
+      for (const id of t.assigneeIds) {
+        const list = map.get(id);
+        if (list) list.push(t);
+        else map.set(id, [t]);
+      }
+    }
+    return map;
+  }, [visibleTasks]);
 
   const columns = members.filter((m) => selectedPeople.includes(m.id));
 
@@ -301,7 +330,7 @@ export default function Timeline({
             </div>
           ) : (
             columns.map((member) => {
-              const memberTasks = visibleTasks.filter((t) => t.assigneeIds.includes(member.id));
+              const memberTasks = tasksByMember.get(member.id) ?? [];
               return (
                 <div key={member.id} className="w-40 shrink-0 border-r border-neutral-100">
                   <div className="sticky top-0 z-10 h-10 border-b border-neutral-200 flex items-center justify-center px-2 text-center bg-white">

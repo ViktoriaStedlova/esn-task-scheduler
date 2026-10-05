@@ -166,30 +166,46 @@ export async function updateTask(taskId: string, eventId: string, formData: Form
     throw new Error("End must be after start");
   }
 
-  const { error } = await supabase
-    .from("tasks")
-    .update({
-      title,
-      description,
-      location,
-      start_time: startIso,
-      end_time: endIso,
-      category_id,
-    })
-    .eq("id", taskId)
-    .eq("event_id", eventId);
+  const [{ error }, { data: current, error: currentError }] = await Promise.all([
+    supabase
+      .from("tasks")
+      .update({
+        title,
+        description,
+        location,
+        start_time: startIso,
+        end_time: endIso,
+        category_id,
+      })
+      .eq("id", taskId)
+      .eq("event_id", eventId),
+    supabase.from("task_assignees").select("profile_id").eq("task_id", taskId),
+  ]);
 
   if (error) throw new Error(error.message);
+  if (currentError) throw new Error(currentError.message);
 
-  // Replace the assignee set wholesale — simpler and safe at this app's scale.
-  const { error: clearError } = await supabase.from("task_assignees").delete().eq("task_id", taskId);
-  if (clearError) throw new Error(clearError.message);
+  // Only touch assignees that actually changed: every row written fires a realtime
+  // event that makes each open calendar re-render.
+  const currentIds = new Set((current ?? []).map((r) => r.profile_id));
+  const wantedIds = new Set(assignees);
+  const toRemove = [...currentIds].filter((id) => !wantedIds.has(id));
+  const toAdd = [...wantedIds].filter((id) => !currentIds.has(id));
 
-  if (assignees.length > 0) {
-    const { error: assigneesError } = await supabase
+  if (toRemove.length > 0) {
+    const { error: removeError } = await supabase
       .from("task_assignees")
-      .insert(assignees.map((profile_id) => ({ task_id: taskId, profile_id })));
-    if (assigneesError) throw new Error(assigneesError.message);
+      .delete()
+      .eq("task_id", taskId)
+      .in("profile_id", toRemove);
+    if (removeError) throw new Error(removeError.message);
+  }
+
+  if (toAdd.length > 0) {
+    const { error: addError } = await supabase
+      .from("task_assignees")
+      .insert(toAdd.map((profile_id) => ({ task_id: taskId, profile_id })));
+    if (addError) throw new Error(addError.message);
   }
 
   revalidatePath(`/events/${eventId}/calendar`);
