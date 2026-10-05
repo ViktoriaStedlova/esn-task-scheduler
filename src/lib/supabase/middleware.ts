@@ -24,10 +24,10 @@ export async function updateSession(request: NextRequest) {
   );
 
   // Refreshes the session token if needed — required for Server Components,
-  // which cannot write cookies themselves.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // which cannot write cookies themselves. getClaims verifies the JWT locally
+  // (no round trip to the Auth server) when the project uses asymmetric signing keys.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims ?? null;
 
   const isAuthRoute =
     request.nextUrl.pathname.startsWith("/login") ||
