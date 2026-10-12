@@ -124,6 +124,7 @@ export interface Database {
           end_time: string;
           category_id: string | null;
           created_by: string | null;
+          main_responsible_id: string | null;
           deleted_at: string | null;
           created_at: string;
           updated_at: string;
@@ -138,6 +139,7 @@ export interface Database {
           end_time: string;
           category_id?: string | null;
           created_by?: string | null;
+          main_responsible_id?: string | null;
           deleted_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -152,6 +154,7 @@ export interface Database {
           end_time: string;
           category_id: string | null;
           created_by: string | null;
+          main_responsible_id: string | null;
           deleted_at: string | null;
           created_at: string;
           updated_at: string;
@@ -169,6 +172,13 @@ export interface Database {
             columns: ["category_id"];
             isOneToOne: false;
             referencedRelation: "task_categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_main_responsible_id_fkey";
+            columns: ["main_responsible_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           }
         ];

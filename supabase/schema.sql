@@ -78,6 +78,8 @@ create table public.tasks (
   end_time timestamptz not null,
   category_id uuid references public.task_categories (id) on delete set null,
   created_by uuid references public.profiles (id) on delete set null,
+  -- Optional: the one assignee who is accountable for the task (must be among its assignees).
+  main_responsible_id uuid references public.profiles (id) on delete set null,
   deleted_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),

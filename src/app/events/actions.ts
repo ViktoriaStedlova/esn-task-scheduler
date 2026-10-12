@@ -101,6 +101,9 @@ export async function createTask(eventId: string, formData: FormData) {
   const endTimeOfDay = String(formData.get("end_time_of_day") ?? "");
   const category_id = String(formData.get("category_id") ?? "") || null;
   const assignees = formData.getAll("assigned_to").map(String).filter(Boolean);
+  // The main responsible person must be one of the assignees; otherwise ignore it.
+  const requestedMain = String(formData.get("main_responsible") ?? "");
+  const main_responsible_id = assignees.includes(requestedMain) ? requestedMain : null;
 
   if (!title || !startDay || !endDay || !startTimeOfDay || !endTimeOfDay) {
     throw new Error("Title, start day/time, and end day/time are required");
@@ -123,6 +126,7 @@ export async function createTask(eventId: string, formData: FormData) {
       start_time: startIso,
       end_time: endIso,
       category_id,
+      main_responsible_id,
       created_by: profile.id,
     })
     .select("id")
@@ -154,6 +158,9 @@ export async function updateTask(taskId: string, eventId: string, formData: Form
   const endTimeOfDay = String(formData.get("end_time_of_day") ?? "");
   const category_id = String(formData.get("category_id") ?? "") || null;
   const assignees = formData.getAll("assigned_to").map(String).filter(Boolean);
+  // The main responsible person must be one of the assignees; otherwise ignore it.
+  const requestedMain = String(formData.get("main_responsible") ?? "");
+  const main_responsible_id = assignees.includes(requestedMain) ? requestedMain : null;
 
   if (!title || !startDay || !endDay || !startTimeOfDay || !endTimeOfDay) {
     throw new Error("Title, start day/time, and end day/time are required");
@@ -176,6 +183,7 @@ export async function updateTask(taskId: string, eventId: string, formData: Form
         start_time: startIso,
         end_time: endIso,
         category_id,
+        main_responsible_id,
       })
       .eq("id", taskId)
       .eq("event_id", eventId),
@@ -235,6 +243,7 @@ export async function duplicateTask(eventId: string, taskId: string): Promise<st
       start_time: original.start_time,
       end_time: original.end_time,
       category_id: original.category_id,
+      main_responsible_id: original.main_responsible_id,
       created_by: original.created_by,
     })
     .select("id")

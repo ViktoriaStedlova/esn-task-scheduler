@@ -140,6 +140,11 @@ export default function MyTasksList({
                   {isToday(task.start_time) ? "Today" : "Upcoming"}
                 </span>
               )}
+              {task.main_responsible_id === profileId && (
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-800 bg-amber-100 rounded-full px-2 py-0.5">
+                  Main responsible
+                </span>
+              )}
             </div>
             <p className="font-medium flex items-center gap-1.5">
               {task.category_id && (

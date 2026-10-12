@@ -353,7 +353,13 @@ export default function Timeline({
                         task.category_id ? categoryById.get(task.category_id)?.color : undefined
                       );
                       const editHref = `/events/${eventId}/manage/tasks/${task.id}/edit`;
-                      const assigneeNames = task.assigneeIds.map((id) => memberNameById.get(id) ?? "?");
+                      // Main responsible person first, marked with a star.
+                      const orderedIds = [...task.assigneeIds].sort(
+                        (a, b) => Number(b === task.main_responsible_id) - Number(a === task.main_responsible_id)
+                      );
+                      const assigneeNames = orderedIds.map(
+                        (id) => `${id === task.main_responsible_id ? "★ " : ""}${memberNameById.get(id) ?? "?"}`
+                      );
                       const canStackNames = height >= 45 && assigneeNames.length > 0;
                       return (
                         <div
@@ -407,7 +413,7 @@ export default function Timeline({
                                   key={i}
                                   className={`inline-block max-w-full truncate rounded ${classes.chip} text-white text-[9px] leading-tight px-1 py-0.5`}
                                 >
-                                  {shortName(n)}
+                                  {n.startsWith("★ ") ? `★ ${shortName(n.slice(2))}` : shortName(n)}
                                 </span>
                               ))}
                             </div>
@@ -461,9 +467,20 @@ export default function Timeline({
               <p className="text-xs font-medium text-neutral-500 mb-1">Assigned to</p>
               {infoTask.assigneeIds.length > 0 ? (
                 <ul className="text-sm space-y-0.5">
-                  {infoTask.assigneeIds.map((id) => (
-                    <li key={id}>{memberNameById.get(id) ?? "?"}</li>
-                  ))}
+                  {[...infoTask.assigneeIds]
+                    .sort(
+                      (a, b) =>
+                        Number(b === infoTask.main_responsible_id) - Number(a === infoTask.main_responsible_id)
+                    )
+                    .map((id) => (
+                      <li key={id}>
+                        {id === infoTask.main_responsible_id && "★ "}
+                        {memberNameById.get(id) ?? "?"}
+                        {id === infoTask.main_responsible_id && (
+                          <span className="ml-1 text-xs text-neutral-500">(main responsible)</span>
+                        )}
+                      </li>
+                    ))}
                 </ul>
               ) : (
                 <p className="text-sm text-neutral-400">Unassigned</p>
