@@ -476,15 +476,6 @@ export default function Timeline({
               {formatTaskRange(infoTask.start_time, infoTask.end_time)}
               {infoTask.location ? ` · ${infoTask.location}` : ""}
             </p>
-            {isOrganizer && (
-              <button
-                type="button"
-                onClick={() => router.push(`/events/${eventId}/manage/tasks/${infoTask.id}/edit`)}
-                className="mt-2 text-xs text-esn-blue hover:underline"
-              >
-                Edit task
-              </button>
-            )}
             {infoTask.description && (
               <p className="text-sm text-neutral-700 mt-2 whitespace-pre-wrap">{infoTask.description}</p>
             )}
@@ -511,6 +502,29 @@ export default function Timeline({
                 <p className="text-sm text-neutral-400">Unassigned</p>
               )}
             </div>
+            {isOrganizer && (
+              <div className="mt-4 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => router.push(`/events/${eventId}/manage/tasks/${infoTask.id}/edit`)}
+                  className="flex-1 rounded-md bg-esn-blue text-white text-sm font-medium py-2 hover:bg-esn-blue/90"
+                >
+                  Edit task
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = infoTask.id;
+                    duplicateTask(eventId, id).then((newId) => {
+                      router.push(`/events/${eventId}/manage/tasks/${newId}/edit`);
+                    });
+                  }}
+                  className="rounded-md border border-neutral-300 text-sm font-medium px-3 py-2 hover:bg-neutral-50"
+                >
+                  Duplicate
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
