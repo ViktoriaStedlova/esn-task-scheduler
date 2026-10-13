@@ -43,14 +43,16 @@ create table public.event_memberships (
   unique (event_id, profile_id)
 );
 
--- A fixed palette (rather than free-form hex) keeps every category readable
+-- A named palette (plus optional custom hex) keeps every category readable
 -- against the light task-block backgrounds used in the timeline in both themes.
 create table public.task_categories (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.events (id) on delete cascade,
   name text not null,
+  -- A palette name, or any custom color as a #rrggbb hex string.
   color text not null default 'blue' check (
     color in ('blue', 'green', 'amber', 'red', 'purple', 'pink', 'teal', 'orange', 'indigo', 'slate')
+    or color ~ '^#[0-9a-fA-F]{6}$'
   ),
   created_at timestamptz not null default now(),
   unique (event_id, name)

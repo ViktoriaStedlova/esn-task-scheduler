@@ -6,7 +6,7 @@ import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { EVENT_TZ, formatTaskRange, formatTime, getEventDays } from "@/lib/time";
-import { categoryColorClasses } from "@/lib/colors";
+import { categoryTheme } from "@/lib/colors";
 import { duplicateTask } from "@/app/events/actions";
 import type { Task, TaskAssignee, TaskCategory, TaskWithAssignees } from "@/lib/database.types";
 
@@ -296,10 +296,10 @@ export default function Timeline({
       {categories.length > 0 && (
         <div className="border-b border-neutral-200 px-4 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-600">
           {categories.map((c) => {
-            const classes = categoryColorClasses(c.color);
+            const dot = categoryTheme(c.color).dot;
             return (
               <span key={c.id} className="flex items-center gap-1.5">
-                <span className={`h-2.5 w-2.5 rounded-full ${classes.dot}`} />
+                <span className={`h-2.5 w-2.5 rounded-full ${dot.className}`} style={dot.style} />
                 {c.name}
               </span>
             );
@@ -349,7 +349,7 @@ export default function Timeline({
                       const endMin = minutesFromDayStart(task.end_time, selectedDay);
                       const top = (startMin - rangeStartMin) * PX_PER_MIN;
                       const height = Math.max((endMin - startMin) * PX_PER_MIN, 22);
-                      const classes = categoryColorClasses(
+                      const theme = categoryTheme(
                         task.category_id ? categoryById.get(task.category_id)?.color : undefined
                       );
                       const editHref = `/events/${eventId}/manage/tasks/${task.id}/edit`;
@@ -370,8 +370,8 @@ export default function Timeline({
                           onKeyDown={(e) => {
                             if (e.key === "Enter") setInfoTask(task);
                           }}
-                          className={`absolute left-0.5 right-0.5 rounded-md ${classes.bg} border ${classes.border} ${classes.text} text-[11px] px-1.5 py-1 overflow-hidden hover:brightness-95 transition-[filter] cursor-pointer`}
-                          style={{ top, height }}
+                          className={`absolute left-0.5 right-0.5 rounded-md ${theme.block.className} text-[11px] px-1.5 py-1 overflow-hidden hover:brightness-95 transition-[filter] cursor-pointer`}
+                          style={{ ...theme.block.style, top, height }}
                         >
                           {isOrganizer && (
                             <div className="absolute top-0.5 right-0.5 flex gap-0.5">
@@ -411,7 +411,8 @@ export default function Timeline({
                               {assigneeNames.map((n, i) => (
                                 <span
                                   key={i}
-                                  className={`inline-block max-w-full truncate rounded ${classes.chip} text-white text-[9px] leading-tight px-1 py-0.5`}
+                                  className={`inline-block max-w-full truncate rounded ${theme.chip.className} text-white text-[9px] leading-tight px-1 py-0.5`}
+                                  style={theme.chip.style}
                                 >
                                   {n.startsWith("★ ") ? `★ ${shortName(n.slice(2))}` : shortName(n)}
                                 </span>
@@ -420,7 +421,8 @@ export default function Timeline({
                           ) : (
                             assigneeNames.length > 0 && (
                               <span
-                                className={`inline-block mt-0.5 max-w-full truncate rounded ${classes.chip} text-white text-[10px] leading-tight px-1 py-0.5`}
+                                className={`inline-block mt-0.5 max-w-full truncate rounded ${theme.chip.className} text-white text-[10px] leading-tight px-1 py-0.5`}
+                                style={theme.chip.style}
                               >
                                 {assigneeNames.join(", ")}
                               </span>

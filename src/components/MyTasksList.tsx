@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { formatTaskRange, isNowWithin, isToday } from "@/lib/time";
-import { categoryColorClasses } from "@/lib/colors";
+import { categoryTheme } from "@/lib/colors";
 import type { Task, TaskAssignee, TaskCategory } from "@/lib/database.types";
 
 export default function MyTasksList({
@@ -150,8 +150,9 @@ export default function MyTasksList({
               {task.category_id && (
                 <span
                   className={`inline-block h-2 w-2 rounded-full ${
-                    categoryColorClasses(categoryById.get(task.category_id)?.color).dot
+                    categoryTheme(categoryById.get(task.category_id)?.color).dot.className
                   }`}
+                  style={categoryTheme(categoryById.get(task.category_id)?.color).dot.style}
                 />
               )}
               {task.title}

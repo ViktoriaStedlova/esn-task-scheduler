@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { updateCategory } from "@/app/events/actions";
-import { categoryColorClasses } from "@/lib/colors";
+import { categoryTheme } from "@/lib/colors";
 import ColorSwatchPicker from "@/components/ColorSwatchPicker";
 import DeleteCategoryButton from "@/components/DeleteCategoryButton";
 import type { TaskCategory } from "@/lib/database.types";
@@ -15,13 +15,13 @@ export default function EditCategoryForm({
   category: TaskCategory;
 }) {
   const [editing, setEditing] = useState(false);
-  const classes = categoryColorClasses(category.color);
+  const dot = categoryTheme(category.color).dot;
 
   if (!editing) {
     return (
       <li className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className={`h-3 w-3 rounded-full ${classes.dot}`} />
+          <span className={`h-3 w-3 rounded-full ${dot.className}`} style={dot.style} />
           <span className="text-sm font-medium">{category.name}</span>
         </div>
         <div className="flex items-center gap-3 text-sm">

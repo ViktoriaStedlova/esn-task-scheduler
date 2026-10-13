@@ -1,5 +1,5 @@
 export type Role = "organizer" | "volunteer";
-export type CategoryColor =
+export type PaletteColor =
   | "blue"
   | "green"
   | "amber"
@@ -10,6 +10,8 @@ export type CategoryColor =
   | "orange"
   | "indigo"
   | "slate";
+/** A palette name, or any custom color as a `#rrggbb` hex string. */
+export type CategoryColor = PaletteColor | `#${string}`;
 
 export interface Database {
   public: {

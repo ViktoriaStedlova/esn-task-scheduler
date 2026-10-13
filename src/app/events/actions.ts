@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { generateAccessCode } from "@/lib/access-code";
 import { requireProfile } from "@/lib/current-user";
 import { combineDayAndTime } from "@/lib/time";
+import { normalizeCategoryColor } from "@/lib/colors";
 
 async function requireOrganizer(eventId: string) {
   const supabase = await createClient();
@@ -268,13 +269,13 @@ export async function createCategory(eventId: string, formData: FormData) {
   const { supabase } = await requireOrganizer(eventId);
 
   const name = String(formData.get("name") ?? "").trim();
-  const color = String(formData.get("color") ?? "blue");
+  const color = normalizeCategoryColor(String(formData.get("color") ?? "blue"));
 
   if (!name) throw new Error("Category name is required");
 
   const { error } = await supabase
     .from("task_categories")
-    .insert({ event_id: eventId, name, color: color as never });
+    .insert({ event_id: eventId, name, color });
 
   if (error) throw new Error(error.message);
 
@@ -285,13 +286,13 @@ export async function updateCategory(eventId: string, categoryId: string, formDa
   const { supabase } = await requireOrganizer(eventId);
 
   const name = String(formData.get("name") ?? "").trim();
-  const color = String(formData.get("color") ?? "blue");
+  const color = normalizeCategoryColor(String(formData.get("color") ?? "blue"));
 
   if (!name) throw new Error("Category name is required");
 
   const { error } = await supabase
     .from("task_categories")
-    .update({ name, color: color as never })
+    .update({ name, color })
     .eq("id", categoryId)
     .eq("event_id", eventId);
 

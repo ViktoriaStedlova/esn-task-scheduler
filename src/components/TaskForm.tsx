@@ -1,7 +1,7 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { EVENT_TZ, getEventDays } from "@/lib/time";
 import type { Task, TaskCategory } from "@/lib/database.types";
-import { categoryColorClasses } from "@/lib/colors";
+import { categoryTheme } from "@/lib/colors";
 
 interface Member {
   id: string;
@@ -228,6 +228,12 @@ export function CategoryDot({
 }: {
   category: Pick<TaskCategory, "name" | "color"> | null | undefined;
 }) {
-  const classes = categoryColorClasses(category?.color);
-  return <span className={`inline-block h-2.5 w-2.5 rounded-full ${classes.dot}`} title={category?.name} />;
+  const dot = categoryTheme(category?.color).dot;
+  return (
+    <span
+      className={`inline-block h-2.5 w-2.5 rounded-full ${dot.className}`}
+      style={dot.style}
+      title={category?.name}
+    />
+  );
 }
