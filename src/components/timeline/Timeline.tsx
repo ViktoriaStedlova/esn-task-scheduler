@@ -16,7 +16,8 @@ interface Member {
   role: string;
 }
 
-const PX_PER_MIN = 1;
+// Pixels per minute of the day: tall enough that 10-15 minute tasks stay readable.
+const zoom = 1.5;
 
 /** Minutes between `dayValue`'s midnight (in EVENT_TZ) and `iso`. Can exceed
  * 1440 for a task that runs past midnight into the next day. */
@@ -311,12 +312,12 @@ export default function Timeline({
         <div className="flex min-w-max">
           <div className="sticky left-0 z-20 bg-white border-r border-neutral-200 w-14 shrink-0">
             <div className="sticky top-0 z-20 h-10 border-b border-neutral-200 bg-white" />
-            <div className="relative" style={{ height: totalMinutes * PX_PER_MIN }}>
+            <div className="relative" style={{ height: totalMinutes * zoom }}>
               {hourMarks.map((m) => (
                 <div
                   key={m}
                   className="absolute left-0 right-0 -translate-y-1/2 text-[11px] text-neutral-500 pr-1.5 text-right"
-                  style={{ top: (m - rangeStartMin) * PX_PER_MIN }}
+                  style={{ top: (m - rangeStartMin) * zoom }}
                 >
                   {String(Math.floor(m / 60)).padStart(2, "0")}:00
                 </div>
@@ -336,19 +337,20 @@ export default function Timeline({
                   <div className="sticky top-0 z-10 h-10 border-b border-neutral-200 flex items-center justify-center px-2 text-center bg-white">
                     <span className="text-xs font-medium truncate w-full">{member.name}</span>
                   </div>
-                  <div className="relative" style={{ height: totalMinutes * PX_PER_MIN }}>
+                  <div className="relative" style={{ height: totalMinutes * zoom }}>
                     {hourMarks.map((m) => (
                       <div
                         key={m}
                         className="absolute left-0 right-0 border-t border-neutral-100"
-                        style={{ top: (m - rangeStartMin) * PX_PER_MIN }}
+                        style={{ top: (m - rangeStartMin) * zoom }}
                       />
                     ))}
                     {memberTasks.map((task) => {
                       const startMin = minutesFromDayStart(task.start_time, selectedDay);
                       const endMin = minutesFromDayStart(task.end_time, selectedDay);
-                      const top = (startMin - rangeStartMin) * PX_PER_MIN;
-                      const height = Math.max((endMin - startMin) * PX_PER_MIN, 22);
+                      const top = (startMin - rangeStartMin) * zoom;
+                      const height = Math.max((endMin - startMin) * zoom, 14);
+                      const compact = height < 34;
                       const theme = categoryTheme(
                         task.category_id ? categoryById.get(task.category_id)?.color : undefined
                       );
@@ -361,6 +363,7 @@ export default function Timeline({
                         (id) => `${id === task.main_responsible_id ? "★ " : ""}${memberNameById.get(id) ?? "?"}`
                       );
                       const canStackNames = height >= 45 && assigneeNames.length > 0;
+                      const showButtons = isOrganizer && !compact;
                       return (
                         <div
                           key={task.id}
@@ -370,10 +373,10 @@ export default function Timeline({
                           onKeyDown={(e) => {
                             if (e.key === "Enter") setInfoTask(task);
                           }}
-                          className={`absolute left-0.5 right-0.5 rounded-md ${theme.block.className} text-[11px] px-1.5 py-1 overflow-hidden hover:brightness-95 transition-[filter] cursor-pointer`}
+                          className={`absolute left-0.5 right-0.5 rounded-md ${theme.block.className} text-[11px] ${compact ? "px-1.5 py-0 leading-[14px]" : "px-1.5 py-1"} overflow-hidden hover:brightness-95 transition-[filter] cursor-pointer`}
                           style={{ ...theme.block.style, top, height }}
                         >
-                          {isOrganizer && (
+                          {showButtons && (
                             <div className="absolute top-0.5 right-0.5 flex gap-0.5">
                               <button
                                 type="button"
@@ -401,12 +404,23 @@ export default function Timeline({
                               </button>
                             </div>
                           )}
-                          <p className="font-medium truncate pr-8">{task.title}</p>
-                          <p className="truncate opacity-80">
-                            {formatTime(task.start_time)}–{formatTime(task.end_time)}
-                            {task.location ? ` · ${task.location}` : ""}
-                          </p>
-                          {canStackNames ? (
+                          {compact ? (
+                            <p className="truncate font-medium">
+                              {task.title}
+                              <span className="ml-1 font-normal opacity-80">
+                                {formatTime(task.start_time)}–{formatTime(task.end_time)}
+                              </span>
+                            </p>
+                          ) : (
+                            <>
+                              <p className="font-medium truncate pr-8">{task.title}</p>
+                              <p className="truncate opacity-80">
+                                {formatTime(task.start_time)}–{formatTime(task.end_time)}
+                                {task.location ? ` · ${task.location}` : ""}
+                              </p>
+                            </>
+                          )}
+                          {compact ? null : canStackNames ? (
                             <div className="mt-0.5 flex flex-wrap items-start gap-0.5 max-w-full">
                               {assigneeNames.map((n, i) => (
                                 <span
@@ -462,6 +476,15 @@ export default function Timeline({
               {formatTaskRange(infoTask.start_time, infoTask.end_time)}
               {infoTask.location ? ` · ${infoTask.location}` : ""}
             </p>
+            {isOrganizer && (
+              <button
+                type="button"
+                onClick={() => router.push(`/events/${eventId}/manage/tasks/${infoTask.id}/edit`)}
+                className="mt-2 text-xs text-esn-blue hover:underline"
+              >
+                Edit task
+              </button>
+            )}
             {infoTask.description && (
               <p className="text-sm text-neutral-700 mt-2 whitespace-pre-wrap">{infoTask.description}</p>
             )}
