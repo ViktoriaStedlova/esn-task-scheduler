@@ -51,6 +51,7 @@ export default async function EventLayout({
           <NavLink href={`/events/${eventId}/calendar`}>Calendar</NavLink>
           <NavLink href={`/events/${eventId}/my-tasks`}>My tasks</NavLink>
           {isOrganizer && <NavLink href={`/events/${eventId}/manage`}>Manage</NavLink>}
+          {isOrganizer && <NavLink href={`/events/${eventId}/available`}>Available</NavLink>}
         </nav>
       </header>
       <div className="flex-1 flex flex-col min-h-0">{children}</div>
