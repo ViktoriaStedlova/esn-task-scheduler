@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -15,6 +15,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "ESN Task Scheduler",
   description: "Assign and view volunteer tasks for ESN events",
+  appleWebApp: { capable: true, title: "ESN Tasks", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#ec008c",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
