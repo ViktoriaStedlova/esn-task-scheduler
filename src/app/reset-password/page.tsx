@@ -8,9 +8,12 @@ function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const code = searchParams.get("code");
+  // New-style link: works on any device/browser, and mail scanners that merely open
+  // the URL can't use it up because it is only redeemed by this page's script.
+  const tokenHash = searchParams.get("token_hash");
 
   const [stage, setStage] = useState<"request" | "verifying" | "update" | "error">(
-    code ? "verifying" : "request"
+    code || tokenHash ? "verifying" : "request"
   );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,18 +21,44 @@ function ResetPasswordForm() {
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
-    if (!code) return;
-
     const supabase = createClient();
-    supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
-      if (error) {
-        setErrorMessage(error.message);
-        setStage("error");
-      } else {
-        setStage("update");
-      }
+
+    // Older links put the tokens in the URL hash; the client picks them up on its own
+    // and announces them as a recovery session.
+    const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setStage("update");
     });
-  }, [code]);
+
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const hashError = hashParams.get("error_description") ?? hashParams.get("error");
+    if (hashError) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the link's error
+      setErrorMessage(hashError.replace(/\+/g, " "));
+      setStage("error");
+    } else if (tokenHash) {
+      supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash }).then(({ error }) => {
+        if (error) {
+          setErrorMessage(error.message);
+          setStage("error");
+        } else {
+          setStage("update");
+        }
+      });
+    } else if (code) {
+      supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
+        if (error) {
+          setErrorMessage(
+            `${error.message}. Open the link in the same browser you asked for it in, or request a new one.`
+          );
+          setStage("error");
+        } else {
+          setStage("update");
+        }
+      });
+    }
+
+    return () => subscription.subscription.unsubscribe();
+  }, [code, tokenHash]);
 
   async function handleRequestReset(e: FormEvent) {
     e.preventDefault();
