@@ -7,6 +7,7 @@ import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { EVENT_TZ, formatTaskRange, formatTime, getEventDays } from "@/lib/time";
 import { categoryTheme } from "@/lib/colors";
+import { matchesSearch } from "@/lib/search";
 import { duplicateTask } from "@/app/events/actions";
 import type { Task, TaskAssignee, TaskCategory, TaskWithAssignees } from "@/lib/database.types";
 
@@ -94,6 +95,7 @@ export default function Timeline({
   const [rangeEnd, setRangeEnd] = useState("23:59");
   const [selectedPeople, setSelectedPeople] = useState<string[]>(members.map((m) => m.id));
   const [peoplePickerOpen, setPeoplePickerOpen] = useState(false);
+  const [peopleQuery, setPeopleQuery] = useState("");
   const [infoTask, setInfoTask] = useState<TaskWithAssignees | null>(null);
 
   // Restore the last-used day/time range after mount (client-only, so the
@@ -262,20 +264,42 @@ export default function Timeline({
             People ({selectedPeople.length}/{members.length})
           </button>
           {peoplePickerOpen && (
-            <div className="absolute z-20 mt-1 w-56 max-h-64 overflow-auto rounded border border-neutral-200 bg-white shadow-lg p-2 space-y-1">
+            <div className="absolute z-40 mt-1 w-60 max-h-72 overflow-auto rounded border border-neutral-200 bg-white shadow-lg p-2 space-y-1">
+              <input
+                type="search"
+                value={peopleQuery}
+                onChange={(e) => setPeopleQuery(e.target.value)}
+                placeholder="Search by name…"
+                aria-label="Search people"
+                className="mb-1 w-full rounded border border-neutral-300 px-2 py-1 text-sm"
+              />
               <div className="flex justify-between text-xs pb-1 border-b border-neutral-100 mb-1">
                 <button
                   type="button"
                   className="text-esn-blue"
-                  onClick={() => setSelectedPeople(members.map((m) => m.id))}
+                  onClick={() => {
+                    const ids = members.filter((m) => matchesSearch(m.name, peopleQuery)).map((m) => m.id);
+                    setSelectedPeople((prev) => [...new Set([...prev, ...ids])]);
+                  }}
                 >
-                  All
+                  {peopleQuery ? "Select shown" : "All"}
                 </button>
-                <button type="button" className="text-esn-blue" onClick={() => setSelectedPeople([])}>
-                  None
+                <button
+                  type="button"
+                  className="text-esn-blue"
+                  onClick={() => {
+                    const ids = new Set(
+                      members.filter((m) => matchesSearch(m.name, peopleQuery)).map((m) => m.id)
+                    );
+                    setSelectedPeople((prev) => prev.filter((id) => !ids.has(id)));
+                  }}
+                >
+                  {peopleQuery ? "Hide shown" : "None"}
                 </button>
               </div>
-              {members.map((m) => (
+              {members
+                .filter((m) => matchesSearch(m.name, peopleQuery))
+                .map((m) => (
                 <label key={m.id} className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"

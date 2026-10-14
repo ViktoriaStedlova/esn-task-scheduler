@@ -2,6 +2,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { EVENT_TZ, getEventDays } from "@/lib/time";
 import type { Task, TaskCategory } from "@/lib/database.types";
 import { categoryTheme } from "@/lib/colors";
+import AssigneePicker from "@/components/AssigneePicker";
 
 interface Member {
   id: string;
@@ -166,37 +167,11 @@ export default function TaskForm({
           &ldquo;Main&rdquo; circle to mark the person mainly responsible for the task (optional; it
           only applies to someone who is checked).
         </p>
-        <div className="max-h-48 overflow-auto rounded-md border border-neutral-300 divide-y divide-neutral-100">
-          {members.map((m) => (
-            <div key={m.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-              <label className="flex flex-1 items-center gap-2">
-                <input
-                  type="checkbox"
-                  name="assigned_to"
-                  value={m.id}
-                  defaultChecked={defaultAssigneeIds.includes(m.id)}
-                />
-                {m.name}
-              </label>
-              <label className="flex items-center gap-1 text-xs text-neutral-500" title="Main responsible">
-                <input
-                  type="radio"
-                  name="main_responsible"
-                  value={m.id}
-                  defaultChecked={task?.main_responsible_id === m.id}
-                />
-                Main
-              </label>
-            </div>
-          ))}
-          {members.length === 0 && (
-            <p className="px-3 py-2 text-sm text-neutral-400">No members yet.</p>
-          )}
-        </div>
-        <label className="mt-2 flex items-center gap-1.5 text-xs text-neutral-500">
-          <input type="radio" name="main_responsible" value="" defaultChecked={!task?.main_responsible_id} />
-          No main responsible
-        </label>
+        <AssigneePicker
+          members={members}
+          defaultAssigneeIds={defaultAssigneeIds}
+          defaultMainId={task?.main_responsible_id ?? null}
+        />
       </div>
 
       <div>
